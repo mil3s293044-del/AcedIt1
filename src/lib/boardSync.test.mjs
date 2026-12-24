@@ -47,8 +47,11 @@ const RAW = fs.readFileSync(path.join(root, "server.mjs"), "utf8");
  * worse than a red suite: the obvious way to make it green again is to delete
  * the sentence that says why.
  */
+// Block comments only where one OPENS a line. `/^\/api\/.*/` in the server is a
+// regex literal carrying the same characters, and stripping from it silently
+// dropped every route up to the next real comment out of this scan.
 const strip = (src) => src
-    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/^[ \t]*\/\*[\s\S]*?\*\//gm, "")
     .replace(/^\s*\/\/.*$/gm, "");
 
 const SRC = strip(RAW);
@@ -316,16 +319,17 @@ check("it can be turned off without a deploy", () => {
 
 // ─── The client half ───────────────────────────────────────────────────────
 
-check("the hours board creates its own row too", () => {
-    // QuizPlayer is the ONLY writer of total_study_time, and it stopped at
-    // `if (entries.length > 0)` — so the hours board stayed at zero forever for
-    // anybody with no row, and nothing in the app ever made one.
+check("the hours board is written by the server, through the one writer", () => {
+    // The browser used to add its own minutes to its own row, and dropped them
+    // when there was no row. `syncBoardRow` makes the row, so neither can happen.
     const qp = strip(fs.readFileSync(
         path.join(root, "src/components/quizzes/QuizPlayer.jsx"), "utf8"));
-    const i = qp.indexOf("Leaderboard.filter({ user_email: user.email })");
-    assert.ok(i > -1, "QuizPlayer no longer writes the hours board — check this is deliberate");
-    assert.match(qp.slice(i, i + 900), /Leaderboard\.create\(/,
-        "QuizPlayer drops the student's study time when they have no board row");
+    assert.match(qp, /functions\.invoke\("recordQuizTime", \{ session_id: session\.id \}\)/,
+        "QuizPlayer no longer reports the time a quiz took");
+    const i = SRC.indexOf('app.post("/local-ai/fn/recordQuizTime"');
+    assert.ok(i > -1, "recordQuizTime has no handler");
+    assert.match(SRC.slice(i, SRC.indexOf("app.post(", i + 10)), /syncBoardRow\(user\.email, \{\s*total_study_time:/,
+        "recorded quiz time never reaches the board");
 });
 
 console.log(`\nboardSync: ${passed} checks passed`);

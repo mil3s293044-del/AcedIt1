@@ -11,7 +11,6 @@ import { format, differenceInDays, parseISO, isToday, isYesterday } from "date-f
 import { createPageUrl } from "@/utils";
 import { Link } from "react-router-dom";
 import HelpButton from "@/components/shared/HelpButton";
-import { reconcileUserXP } from "@/lib/reconcileXP";
 import { getStreakMultiplier as getStreakMultiplierValue } from "@/components/shared/streakHelpers";
 import RetentionCard from "@/components/dashboard/RetentionCard";
 import DueRadar from "@/components/dashboard/DueRadar";
@@ -497,20 +496,6 @@ export default function Dashboard() {
                     onboarding_tasks: { username_set: false, subjects_selected: false, goals_set: false },
                     onboarding_completed: false
                 }).catch(() => null);
-            }
-
-            // Self-heal: if the leaderboard knows about more XP than the
-            // profile (because the profile was wiped/corrupted), restore it.
-            // XP is strictly additive — taking the max is always safe.
-            if (profile) {
-                const result = await reconcileUserXP({ email: userEmail }, profile).catch(() => null);
-                if (result?.reconciled) {
-                    profile = {
-                        ...profile,
-                        total_xp:  result.correctTotalXp,
-                        season_xp: result.correctSeasonXp,
-                    };
-                }
             }
 
             setUserProfile(profile);

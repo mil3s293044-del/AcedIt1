@@ -46,7 +46,7 @@ export class TierBlockedError extends Error {
   }
 }
 
-async function getAuthHeader() {
+export async function getAuthHeader() {
   try {
     const { data } = await supabase.auth.getSession();
     const token = data?.session?.access_token;

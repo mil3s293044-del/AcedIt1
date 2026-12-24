@@ -40,18 +40,12 @@ export default function PaymentSuccess() {
                     return;
                 }
 
-                // 3. Belt-and-suspenders: also write premium directly from the frontend
-                //    This ensures no stale context or caching issue prevents the update.
+                // 3. Premium itself was granted by the server in step 2, and only
+                //    the server can write it. What is left is the student's own.
                 const user = await base44.auth.me();
                 const profiles = await base44.entities.UserProfile.filter({ created_by: user.email });
-                const expiresAt = result.expires_at || new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
 
-                const premiumData = {
-                    subscription_tier: "premium",
-                    user_role: "premium_user",
-                    ai_credits: 999999,
-                    subscription_expires_at: expiresAt,
-                    subscription_active: true,
+                const ownData = {
                     onboarding_completed: true,
                     onboarding_completed_at: new Date().toISOString(),
                 };
@@ -63,13 +57,13 @@ export default function PaymentSuccess() {
                 // verify call, which drops the read cache, so `extra` is the
                 // one the server just wrote.
                 if (result.reveal_id) {
-                    premiumData.extra = withRevealSeen(profiles[0]?.extra, result.reveal_id);
+                    ownData.extra = withRevealSeen(profiles[0]?.extra, result.reveal_id);
                 }
 
-                if (profiles.length > 0) {
-                    await base44.entities.UserProfile.update(profiles[0].id, premiumData);
-                } else {
-                    await base44.entities.UserProfile.create({ ...premiumData, created_by: user.email });
+                // Best-effort: they have paid and they have Premium, so a tidy-up
+                // that fails must never read as a payment that failed.
+                if (profiles[0]) {
+                    await base44.entities.UserProfile.update(profiles[0].id, ownData).catch(() => {});
                 }
 
                 // 4. Fire the Purchase conversion to the marketing pixels.

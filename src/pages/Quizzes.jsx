@@ -62,7 +62,6 @@ import {
 import { format } from "date-fns";
 import { useToast } from "@/components/ui/use-toast";
 import AISkeleton from "../components/shared/AISkeleton";
-import { isPremium } from "@/components/shared/subscriptionHelpers";
 import HelpButton from "@/components/shared/HelpButton";
 import TierUsagePill from "@/components/shared/TierUsagePill";
 import { FEATURES, canUseFeature } from "@/lib/tierAccess";
@@ -823,13 +822,6 @@ Base ALL questions on the provided material. If files are attached, read ALL con
                     subject_code: effectiveSubject.substring(0, 6).toUpperCase(),
                     color: "#6B7280",
                     is_active: true
-                });
-            }
-
-            // Deduct credits (free users only)
-            if (!isPremium && userProfile) {
-                await base44.entities.UserProfile.update(userProfile.id, {
-                    ai_credits: Math.max(0, userProfile.ai_credits - 100)
                 });
             }
 

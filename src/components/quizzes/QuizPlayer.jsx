@@ -796,23 +796,11 @@ In two or three sentences, explain what makes that the right answer and what the
                 const tempCorrect = shuffledQuiz.questions.filter((q, i) => q.type === 'mcq' && userAnswers[i] !== undefined && parseInt(userAnswers[i]) === q.correct_answer).length;
                 // `extra.quiz_id` is how this time reaches a SAC the quiz is tagged
                 // for (`folderMember`), rather than a match on the title in `notes`.
-                await base44.entities.StudySession.create({ subject: quiz.subject, duration_minutes: Math.ceil(timeTaken / 60), technique: "quiz", notes: `Quiz: ${quiz.title}`, productivity_rating: tempCorrect === quiz.questions.length ? 5 : Math.max(1, Math.ceil((tempCorrect / quiz.questions.length) * 5)), date: new Date().toISOString().split('T')[0], ...(quiz.id ? { extra: { quiz_id: String(quiz.id) } } : {}) });
-                // THIS IS THE ONLY WRITER OF `total_study_time`, so the
-                // `if (entries.length)` it used to stop at meant the hours
-                // board stayed at zero forever for anybody without a row —
-                // and nothing in the app ever created one. The server closes
-                // that now, but `recordStudyAndGetStreak()` above is
-                // fire-and-forget, so a student's very FIRST quiz can still
-                // land here before the row it would have made exists. Create
-                // it rather than dropping the hours on the floor.
-                const minutes = Math.ceil(timeTaken / 60);
-                const leaderboardEntries = await base44.entities.Leaderboard.filter({ user_email: user.email });
-                const entry = leaderboardEntries[0];
-                if (entry) {
-                    await base44.entities.Leaderboard.update(entry.id, { total_study_time: (entry.total_study_time || 0) + minutes, total_sessions: (entry.total_sessions || 0) + 1, last_updated: new Date().toISOString() });
-                } else {
-                    await base44.entities.Leaderboard.create({ user_email: user.email, total_study_time: minutes, total_sessions: 1, last_updated: new Date().toISOString() });
-                }
+                const session = await base44.entities.StudySession.create({ subject: quiz.subject, duration_minutes: Math.ceil(timeTaken / 60), technique: "quiz", notes: `Quiz: ${quiz.title}`, productivity_rating: tempCorrect === quiz.questions.length ? 5 : Math.max(1, Math.ceil((tempCorrect / quiz.questions.length) * 5)), date: new Date().toISOString().split('T')[0], ...(quiz.id ? { extra: { quiz_id: String(quiz.id) } } : {}) });
+                // The hours board. The server reads the minutes off the session
+                // just saved and counts it once; a browser cannot write its own
+                // total (migration 0045).
+                if (session?.id) await base44.functions.invoke("recordQuizTime", { session_id: session.id });
             }
         } catch {}
         setShowResults(true);
