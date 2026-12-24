@@ -38,6 +38,7 @@ import {
   WEEKLY_CONVERT_MAX, XP_PER_CREDIT,
 } from "./src/lib/credStore.js";
 import { equipPatch, unequipPatch } from "./src/lib/cosmetics.js";
+import { expiredPatch } from "./src/lib/accountExpiry.js";
 import {
   prankKind, canSend as canSendPrank, optedOut as prankOptedOut,
   PRANK_LIST,
@@ -360,8 +361,9 @@ async function callInvokeAI({ prompt, response_json_schema, feature, req }) {
 //     cap because they don't make AI calls.
 //   • Weekly hard ceiling is the backstop for outliers. Resets Monday UTC.
 //
-// If a request arrives WITHOUT a Supabase JWT (legacy Base44 path), we allow
-// it but log a warning — phase 3d ships all users onto Supabase auth.
+// A request WITHOUT a valid Supabase JWT is refused. It used to be waved
+// through with a warning for the old Base44 login, which meant anybody on the
+// internet could spend the Anthropic budget with no account and no limit.
 // ai_chat = conversational tools (Math Tutor, Teaching Assistant). These are
 // multi-turn chats, so a per-MESSAGE charge against the shared 6/day `ai_tool`
 // bucket made them unusable (6 messages = whole day's tools gone). They get
@@ -1044,7 +1046,15 @@ async function loadUserProfile(userEmail) {
       .maybeSingle(),
     "loadUserProfile",
   );
-  return res?.data || null;
+  const profile = res?.data || null;
+  // A lapsed subscription is ended HERE, not by the browser: a student's own
+  // client can no longer write these columns, and one that never asked used to
+  // keep a paid tier it had stopped paying for.
+  const lapsed = expiredPatch(profile);
+  if (!lapsed) return profile;
+  const { error } = await supabaseAdmin.from("user_profiles").update(lapsed).eq("id", profile.id);
+  if (error) console.warn("[account] expiry write failed:", error.message);
+  return { ...profile, ...lapsed };
 }
 
 // Owner/allowlisted accounts get unlimited AI access (demos, content recording,
@@ -2279,6 +2289,21 @@ function sanitizeSchemaForAnthropic(schema) {
   return out;
 }
 
+/** What a signed-out caller of an AI or file endpoint is told. */
+const SIGN_IN_FIRST = "Sign in to use this. If you already are, refresh the page and try again.";
+
+/** Refuse a signed-out caller before the route does any work. On an upload it
+ *  goes AHEAD of multer, so an unknown caller cannot fill the server's memory
+ *  with a file nobody is going to read. */
+async function requireSignIn(req, res, next) {
+  try {
+    if (await authenticateRequest(req)) return next();
+  } catch (e) {
+    console.warn("[auth] sign-in check failed:", e?.message);
+  }
+  return res.status(401).json({ message: SIGN_IN_FIRST, error: SIGN_IN_FIRST });
+}
+
 const app = express();
 app.use(cors());
 // Stripe webhook needs the raw body to verify the signature — mount raw
@@ -2317,7 +2342,7 @@ const upload = multer({
 // for DOCX/PPTX files (it asks Base44 to convert them to text before passing
 // the text into the AI prompt). Original function fetches the file_url; we
 // just look up the file from our in-memory store.
-app.post("/local-ai/extractDocumentText", async (req, res) => {
+app.post("/local-ai/extractDocumentText", requireSignIn, async (req, res) => {
   try {
     const { file_url, file_extension } = req.body || {};
     if (!file_url) return res.status(400).json({ error: "file_url is required" });
@@ -2387,6 +2412,78 @@ app.post("/local-ai/extractDocumentText", async (req, res) => {
 // Add the function name to PORTED_FUNCTIONS in src/api/supabaseClient.js so
 // the dual-run shim routes calls here when the flag is on.
 // ════════════════════════════════════════════════════════════════════════════
+
+// ─── syncAccount ───────────────────────────────────────────────────────────
+// The browser noticed a subscription or trial has lapsed. `loadUserProfile`
+// ends it; this returns the row as it now stands.
+app.post("/local-ai/fn/syncAccount", async (req, res) => {
+  const user = await authenticateRequest(req);
+  if (!user) return res.status(401).json({ error: "Not signed in." });
+  try {
+    const profile = await loadUserProfile(user.email);
+    if (!profile) return res.status(404).json({ error: "No profile found." });
+    return res.json({ success: true, profile });
+  } catch (e) {
+    console.error("[syncAccount]", e);
+    return res.status(500).json({ error: "Couldn't check your account." });
+  }
+});
+
+// ─── recordQuizTime ────────────────────────────────────────────────────────
+// The hours board. The browser used to add its own minutes to its own
+// leaderboard row, so the figure was whatever it said. It names the study
+// session it just saved instead, and the server counts that row ONCE, through
+// the same day and sitting caps every other board uses.
+const quizTimeCounted = new Set();       // closes the gap before the mark lands
+app.post("/local-ai/fn/recordQuizTime", async (req, res) => {
+  const user = await authenticateRequest(req);
+  if (!user) return res.status(401).json({ error: "Not signed in." });
+  const id = String(req.body?.session_id || "");
+  if (!id) return res.status(400).json({ error: "session_id is required" });
+  if (quizTimeCounted.has(id)) return res.json({ success: true, minutes: 0 });
+  quizTimeCounted.add(id);
+  try {
+    const { data: row } = await supabaseAdmin.from("study_sessions")
+      .select("id, date, duration_minutes, technique, extra, created_date")
+      .eq("id", id).eq("created_by", user.email).maybeSingle();
+    if (!row || row.technique !== "quiz") {
+      quizTimeCounted.delete(id);
+      return res.status(404).json({ error: "No quiz session found." });
+    }
+    if (row.extra?.board_counted) return res.json({ success: true, minutes: 0 });
+
+    // What this sitting ADDS to its day, so the day's cap holds across every
+    // quiz in it rather than being offered afresh to each one.
+    const { data: dayRows } = await supabaseAdmin.from("study_sessions")
+      .select("id, date, duration_minutes, extra, created_date")
+      .eq("created_by", user.email).eq("technique", "quiz").eq("date", row.date).limit(1000);
+    const counted = (dayRows || []).filter((r) => r.extra?.board_counted && r.id !== row.id)
+      .map((r) => studyRowFor(r, "duration_minutes"));
+    // Measured as a finished day. Today's ceiling is the minutes since the
+    // SERVER's midnight, which is mid-morning in Melbourne, and this total is
+    // added once and never revisited, so minutes trimmed here stay lost.
+    const later = new Date(Date.now() + 2 * 86400000);
+    const minutes = Math.max(0,
+      countableStudyMinutes([...counted, studyRowFor(row, "duration_minutes")], later)
+      - countableStudyMinutes(counted, later));
+
+    const { error: markErr } = await supabaseAdmin.from("study_sessions")
+      .update({ extra: { ...(row.extra || {}), board_counted: true } }).eq("id", row.id);
+    if (markErr) throw markErr;
+
+    const { data: board } = await supabaseAdmin.from("leaderboards")
+      .select("total_study_time, total_sessions").eq("user_email", user.email).maybeSingle();
+    await syncBoardRow(user.email, {
+      total_study_time: (board?.total_study_time || 0) + minutes,
+      total_sessions: (board?.total_sessions || 0) + 1,
+    });
+    return res.json({ success: true, minutes });
+  } catch (e) {
+    quizTimeCounted.delete(id);
+    console.error("[recordQuizTime]", e);
+    return res.status(500).json({ error: "Couldn't record that session." });
+  }
+});
 
 // ─── updateStreak ──────────────────────────────────────────────────────────
 // Daily streak maintenance. Idempotent per calendar day (using the user's
@@ -3575,7 +3672,7 @@ const receiveUpload = (req, res, next) => upload.any()(req, res, (err) => {
   return res.status(400).json({ message: "That file couldn't be read. Try a different one." });
 });
 
-app.post("/local-ai/uploadFile", receiveUpload, async (req, res) => {
+app.post("/local-ai/uploadFile", requireSignIn, receiveUpload, async (req, res) => {
   try {
     maybeSweep();
     const file = req.files?.[0];
@@ -3641,12 +3738,12 @@ const receiveMega = (req, res, next) => megaUpload.any()(req, res, (err) => {
 /**
  * Store a book and report what it is.
  *
- * AUTH IS REQUIRED here, unlike the ordinary upload path: the handle is scoped
+ * AUTH IS REQUIRED here, and not only to upload: the handle is scoped
  * to an owner, so there has to be one. It answers with the page count and the
  * ceiling on a single read, which is everything the picker needs to price a
  * range before the student commits to it.
  */
-app.post("/local-ai/uploadMega", receiveMega, async (req, res) => {
+app.post("/local-ai/uploadMega", requireSignIn, receiveMega, async (req, res) => {
   const tmp = req.files?.[0]?.path;
   const cleanUp = async () => { try { if (tmp) await fsp.unlink(tmp); } catch {} };
   try {
@@ -3827,7 +3924,10 @@ app.post("/local-ai/invokeAIStream", async (req, res) => {
 
     // ─── Tier gate (streaming) ────────────────────────────────────────────
     const tierUser = await authenticateRequest(req);
-    let tierProfile = null;
+    if (!tierUser) {
+      sse("error", { message: SIGN_IN_FIRST });
+      return;
+    }
     const feature = params.feature || "ai_tool";
     // Settled BEFORE the gate: a mega read's price is its pages, and it is the
     // same `chipsForRange` the picker printed under the range. `megaPages` is
@@ -3835,16 +3935,12 @@ app.post("/local-ai/invokeAIStream", async (req, res) => {
     // of the call, so it runs on the cheap one and the screen says so.
     const megaPages = megaPageCount(params.file_urls);
     const megaChips = chipsForRange(megaPages);
-    if (tierUser) {
-      tierProfile = await loadUserProfile(tierUser.email);
-      const access = checkTierAccess(tierProfile, feature, megaChips);
-      if (!access.allowed) {
-        console.log(`[local-ai] (stream) tier-gate blocked: ${tierUser.email} feature=${feature} status=${access.status}`);
-        sse("error", { message: access.reason, upgradeRequired: access.status === 402 });
-        return;
-      }
-    } else {
-      console.warn(`[local-ai] invokeAIStream called without auth — tier limits NOT enforced (legacy path).`);
+    const tierProfile = await loadUserProfile(tierUser.email);
+    const access = checkTierAccess(tierProfile, feature, megaChips);
+    if (!access.allowed) {
+      console.log(`[local-ai] (stream) tier-gate blocked: ${tierUser.email} feature=${feature} status=${access.status}`);
+      sse("error", { message: access.reason, upgradeRequired: access.status === 402 });
+      return;
     }
 
     const { system, user } = splitSystemAndUser(promptText, params.system);
@@ -4219,12 +4315,10 @@ app.post("/local-ai/invokeAI", async (req, res) => {
     }
 
     // ─── Tier gate ────────────────────────────────────────────────────────
-    // Authenticated callers (Supabase JWT) get tier checks + usage tracking.
-    // Unauthenticated callers (legacy Base44) pass through with a warning —
-    // post phase 3c+3d migration, every caller will have a Supabase JWT and
-    // we can flip this to hard-require.
+    // No account, no model call. Everybody else gets tier checks and usage
+    // tracking against their own profile.
     const tierUser = await authenticateRequest(req);
-    let tierProfile = null;
+    if (!tierUser) return res.status(401).json({ message: SIGN_IN_FIRST });
     const feature = params.feature || "ai_tool";
     // Settled BEFORE the gate: a mega read's price is its pages, and it is the
     // same `chipsForRange` the picker printed under the range. `megaPages` is
@@ -4232,18 +4326,14 @@ app.post("/local-ai/invokeAI", async (req, res) => {
     // of the call, so it runs on the cheap one and the screen says so.
     const megaPages = megaPageCount(params.file_urls);
     const megaChips = chipsForRange(megaPages);
-    if (tierUser) {
-      tierProfile = await loadUserProfile(tierUser.email);
-      const access = checkTierAccess(tierProfile, feature, megaChips);
-      if (!access.allowed) {
-        console.log(`[local-ai] tier-gate blocked: ${tierUser.email} feature=${feature} status=${access.status}`);
-        return res.status(access.status).json({
-          message: access.reason,
-          upgradeRequired: access.status === 402,
-        });
-      }
-    } else {
-      console.warn(`[local-ai] invokeAI called without auth — tier limits NOT enforced (legacy path).`);
+    const tierProfile = await loadUserProfile(tierUser.email);
+    const access = checkTierAccess(tierProfile, feature, megaChips);
+    if (!access.allowed) {
+      console.log(`[local-ai] tier-gate blocked: ${tierUser.email} feature=${feature} status=${access.status}`);
+      return res.status(access.status).json({
+        message: access.reason,
+        upgradeRequired: access.status === 402,
+      });
     }
 
     const { system, user } = splitSystemAndUser(promptText, params.system);

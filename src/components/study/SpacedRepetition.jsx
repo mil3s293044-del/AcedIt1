@@ -550,10 +550,6 @@ The documents provided may be PowerPoint slides, Word documents, PDFs or text fi
             }, { onProgress: job.progress });
             job.stage("finish");
 
-            if (userProfile?.subscription_tier !== 'premium' && userProfile) {
-                await base44.entities.UserProfile.update(userProfile.id, { ai_credits: Math.max(0, userProfile.ai_credits - 100) });
-            }
-
             // The count has to be a guarantee, not a request. maxItems above is
             // advisory — providers routinely overshoot it — so the number they
             // picked is enforced here.

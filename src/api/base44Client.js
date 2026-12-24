@@ -199,9 +199,14 @@ const integrationsProxy = new Proxy(realBase44.integrations, {
             return async ({ file }) => {
               const fd = new FormData();
               fd.append('file', file);
-              const r = await fetch(apiUrl('/local-ai/uploadFile'), { method: 'POST', body: fd });
+              // The server only takes files from somebody signed in.
+              const { getAuthHeader } = await import('@/lib/aiClient');
+              const r = await fetch(apiUrl('/local-ai/uploadFile'), {
+                method: 'POST', headers: await getAuthHeader(), body: fd,
+              });
               if (!r.ok) {
                 const text = await r.text().catch(() => '');
+                if (r.status === 401) throw new Error(JSON.parse(text || '{}').message || 'Sign in to upload a file.');
                 throw new Error(`Upload failed (${r.status}): ${text}`);
               }
               return r.json(); // { file_url: 'local-file://...' }

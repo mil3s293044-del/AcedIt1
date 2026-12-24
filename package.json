@@ -82,7 +82,7 @@
     "test:pranks": "node --import ./src/lib/_aliasLoader.mjs src/lib/pranks.test.mjs",
     "test:recall": "node --import ./src/lib/_aliasLoader.mjs src/lib/recallSuggest.test.mjs",
     "test:rankedmove": "node --import ./src/lib/_aliasLoader.mjs src/lib/rankedMove.test.mjs",
-    "test:boardsync": "node --import ./src/lib/_aliasLoader.mjs src/lib/boardSync.test.mjs",
+    "test:boardsync": "node --import ./src/lib/_aliasLoader.mjs src/lib/boardSync.test.mjs && node --import ./src/lib/_aliasLoader.mjs src/lib/accountLock.test.mjs",
     "test:appversion": "node --import ./src/lib/_aliasLoader.mjs src/lib/appVersion.test.mjs",
     "test:reachable": "node --import ./src/lib/_aliasLoader.mjs src/lib/reachable.test.mjs",
     "test:rankedboards": "node --import ./src/lib/_aliasLoader.mjs src/lib/rankedBoards.test.mjs",

@@ -413,6 +413,8 @@ const PORTED_FUNCTIONS = {
   extractDocumentText: '/local-ai/extractDocumentText',
   invokeAI:            '/local-ai/invokeAI',
   // Phase 3b-4 ports:
+  syncAccount:         '/local-ai/fn/syncAccount',
+  recordQuizTime:      '/local-ai/fn/recordQuizTime',
   updateStreak:        '/local-ai/fn/updateStreak',
   awardXP:             '/local-ai/fn/awardXP',
   awardXPIncremental:  '/local-ai/fn/awardXPIncremental',

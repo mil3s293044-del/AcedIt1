@@ -3888,7 +3888,7 @@ The log is INCOMPLETE: `awardGoalXP` writes `total_xp` directly and records no
 is routinely and legitimately AHEAD of its own log, and setting the column from
 the log would DELETE real XP from real students, silently, across the whole
 roster, in one pass. `max(stored, logged)` is the only safe shape, and it is
-the same one `reconcileXP` and `awardXP`'s own integrity restore already take —
+the same one `awardXP`'s own integrity restore already takes —
 that restore only ever fired on a stored total of exactly ZERO, so a profile
 that lost a single write stayed wrong forever.
 
@@ -9028,6 +9028,28 @@ dock at both edges and the live count were sampled over time.
 button and a Friends scope that really filters), `?v=league` and
 `?v=groupweek`.
 
+## A student's account columns are the server's, and AI needs a sign-in
+
+Two gaps, closed together:
+
+- **`invokeAI` and `invokeAIStream` answered signed-out callers.** A "legacy
+  path" for the Base44 login waved a request with no token through with a
+  warning and no limits, so anybody on the internet could spend the Anthropic
+  budget. Both refuse now, and every route that takes a file runs
+  `requireSignIn` BEFORE multer, so an unknown caller cannot fill a 512 MB box.
+- **RLS asked whose row, never which columns.** A student could set their own
+  tier, XP, credits and board figures from the console. Migration 0045 keeps
+  the old value of everything not on an ALLOWLIST (`guard_user_profile`), so a
+  new column is protected by default. `extra` is the reverse: the server's keys
+  are listed (`server_keys`), and **a new purchase or award stored in `extra`
+  must be added there**. `accountLock.test.mjs` reads both lists.
+
+**A refused column does not error.** The write succeeds and the column does not
+change, so a page adding one from the browser looks like it works. Go through a
+server function. `syncAccount` ends a lapsed plan and `recordQuizTime` counts a
+quiz's minutes once; both used to be browser writes. **Apply 0045 AFTER the
+deploy**, like 0042 to 0044.
+
 ## Premium codes (the Year 10 program)
 
 A student taps "Have a code?" on /Subscription, types their name and a code,
@@ -9371,7 +9393,7 @@ in chips.js. `chips.test.mjs` holds the arithmetic, the boundary at Monday
 - `server.mjs` — Anthropic proxy + ported functions
 - `src/api/supabaseClient.js`, `runtimeConfig.js`, `entitiesShim.js`, `functionsShim.js`, `_dualRunDevTools.js`
 - `src/lib/AuthContext.jsx` — still on Base44, swap pending
-- `src/lib/streamingAI.js`, `src/lib/reconcileXP.js`, `src/lib/subjectExaminerPrompts.js`
+- `src/lib/streamingAI.js`, `src/lib/subjectExaminerPrompts.js`
 - `src/lib/uploadPrep.js` + `uploadPrep.test.mjs`, `src/lib/pickFiles.js` — the
   real API limits and the arithmetic behind them, in-browser photo resizing, and
   the one `accept` string every upload surface uses. `storeFile` / `loadFile` /
@@ -9651,6 +9673,10 @@ in chips.js. `chips.test.mjs` holds the arithmetic, the boundary at Monday
   send button. `ChatHistory.jsx` (by date, delete asks once), `ToolPalette.jsx`
   (the one picker, also opened by `/`) and `ComposerSetup.jsx` (subject and
   options behind one chip) are its pieces, none of them portalled
+- `src/lib/accountLock.test.mjs`, `src/lib/accountExpiry.js`,
+  `supabase/migrations/0045_lock_account_columns.sql`: which account columns a
+  student may write, when a paid plan has lapsed, and the scan that every AI and
+  file route asks for a sign-in first
 - `src/lib/chatModel.js` + `chatModel.test.mjs` — the chat's decisions: history
   buckets on local days, which tool a fresh chat opens on, the follow-ups, the
   palette search and the slash command, and the strand a maths subject is

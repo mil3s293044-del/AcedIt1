@@ -9,6 +9,8 @@ import { Toaster } from "@/components/ui/toaster";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { base44 } from "@/api/base44Client";
 import { bandOfProfile, BAND } from "@/lib/compliance";
+import { expiredPatch } from "@/lib/accountExpiry";
+import { takeFn } from "@/lib/fnResult";
 import AgeGate from "@/components/legal/AgeGate";
 import { setTrackingBand } from "@/lib/analytics";
 import XPFeedback from "@/components/ranked/XPFeedback";
@@ -258,26 +260,13 @@ export default function Layout({ children }) {
                 const profiles = await base44.entities.UserProfile.filter({ created_by: user.email });
                 let profile = profiles[0] || null;
 
-                // Silently expire premium if past expiry date
-                if (profile && profile.subscription_tier === 'premium' && profile.subscription_expires_at) {
-                    if (new Date(profile.subscription_expires_at) < new Date()) {
-                        profile = await base44.entities.UserProfile.update(profile.id, {
-                            subscription_tier: 'free',
-                            user_role: 'free_user',
-                            subscription_expires_at: null,
-                            ai_credits: 500,
-                        });
-                    }
-                }
-
-                // Expire trial if trial_ends_at has passed
-                if (profile && profile.trial_active && profile.trial_ends_at) {
-                    if (new Date(profile.trial_ends_at) < new Date()) {
-                        profile = await base44.entities.UserProfile.update(profile.id, {
-                            trial_active: false,
-                            subscription_active: false,
-                        });
-                    }
+                // A lapsed subscription or trial is ended by the SERVER: this
+                // browser cannot write those columns (migration 0045). Asked
+                // only when one has lapsed, so an ordinary load costs nothing.
+                const lapsed = expiredPatch(profile);
+                if (lapsed) {
+                    const res = await base44.functions.invoke('syncAccount', {}).catch(() => null);
+                    profile = takeFn(res)?.profile || { ...profile, ...lapsed };
                 }
 
                 setUserProfile(profile);

@@ -130,9 +130,9 @@ check("the migration guards the column from a student's own client", () => {
 });
 
 check("no screen decides Premium off subscription_tier alone", () => {
-    // Layout's is the expiry downgrade (a WRITE about a paid subscription) and
+    // accountExpiry is the expiry downgrade (a WRITE about a paid subscription) and
     // tierAccess is the one check itself.
-    const allowed = new Set(["src/Layout.jsx", "src/lib/tierAccess.js"]);
+    const allowed = new Set(["src/lib/accountExpiry.js", "src/lib/tierAccess.js"]);
     const hits = [];
     const walk = (dir) => {
         for (const f of fs.readdirSync(dir, { withFileTypes: true })) {
