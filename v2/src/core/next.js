@@ -2,14 +2,14 @@
    Order: a session left half way, then whatever is missing (a subject, a topic), then tonight's pick. */
 import { tonight, reason } from './tonight.js';
 import { addDays, dateOf, daysBetween, say } from './days.js';
-import { ideasOf, sacOf, subjectOf, topicOf, topicsIn, visitsOf } from './model.js';
+import { ideasOf, sacOf, subjectOf, topicOf, topicsIn, unitOf, visitsOf } from './model.js';
 import { topicLight } from './memory.js';
 
 const loose = subjectId => `loose:${subjectId}`;
 const NIGHT = [0, 1, 2, 3, 4, 5, 6];
 
 /* the student, in the words the rules file uses */
-export function forRules(s, today, inScope = () => true) {
+export function forRules(s, today, within = () => true) {
   const tests = [], topics = [], looked = new Set(s.visits.filter(v => v.mode === 'look' && v.day === today).map(v => v.sacId));
   for (const x of s.sacs) if (x.date && x.date > today && !looked.has(x.id))
     tests.push({ id: x.id, name: x.name, day: daysBetween(today, x.date), mockDone: s.visits.some(v => v.mode === 'mock' && v.sacId === x.id) });
@@ -17,7 +17,7 @@ export function forRules(s, today, inScope = () => true) {
   for (const x of s.subjects) tests.push({ id: loose(x.id), name: x.name, day: null });
   const known = new Set(tests.map(t => t.id));
   for (const t of s.topics) {
-    if (!inScope(t) || looked.has(t.sacId)) continue;
+    if (!within(t) || looked.has(t.sacId)) continue;
     const v = visitsOf(s, t.id), last = v.at(-1), r = last ? Object.values(last.results) : [];
     const over = t.sacId && !known.has(t.sacId);              // its SAC has been: keep what was learned, leave the rest
     if (over && !v.length) continue;
@@ -28,7 +28,7 @@ export function forRules(s, today, inScope = () => true) {
   const used = new Set(topics.map(t => t.test)), sd = s.me.nights?.length ? s.me.nights : NIGHT;
   return { tests: tests.filter(t => used.has(t.id)), topics, nights: sd, mins: s.me.mins, today: dateOf(today).getDay(), date: n => say(addDays(today, n)) };
 }
-const inScope = scope => t => !scope || (scope.topicId ? t.id === scope.topicId : scope.sacId ? t.sacId === scope.sacId : scope.subjectId ? t.subjectId === scope.subjectId : true);
+const inScope = (s, scope) => t => !scope || (scope.topicId ? t.id === scope.topicId : scope.sacId ? t.sacId === scope.sacId : scope.subjectId ? t.subjectId === scope.subjectId && (!scope.unit || unitOf(s, t) === scope.unit) : true);
 
 function why(c, r, s) {
   // "it's what your class is on now" is something we have not been told, so say only what we know
@@ -40,8 +40,8 @@ const named = (s, c) => c.topic ? c.name : `${sacOf(s, c.test).name}: ${c.why ==
 
 /* tonight's card for one scope, and two others that really differ */
 export function pick(s, today, scope) {
-  const r = forRules(s, today, inScope(scope)); if (!r.topics.length) return null;
-  const doneMins = s.visits.filter(v => v.day === today && inScope(scope)(topicOf(s, v.topicId) || {})).reduce((n, v) => n + v.mins, 0);
+  const r = forRules(s, today, inScope(s, scope)); if (!r.topics.length) return null;
+  const doneMins = s.visits.filter(v => v.day === today && inScope(s, scope)(topicOf(s, v.topicId) || {})).reduce((n, v) => n + v.mins, 0);
   const t = tonight(r); if (!t.card) return null;
   const did = s.visits.some(v => v.day === today);
   return { card: t.card, rules: r, off: t.tonightIsOff, doneTonight: did && (t.tonightIsOff || t.card.mins > r.mins - doneMins),
@@ -50,8 +50,8 @@ export function pick(s, today, scope) {
 
 /* { title, why, cta, go } where go is { study: target } | { open: 'add-subject' ... } */
 export function nextStep(s, today, scope = {}) {
-  const { subjectId, sacId, topicId } = scope;
-  const d = s.draft, mine = d && (!subjectId || (topicId ? d.topicIds.length === 1 && d.topicIds[0] === topicId : d.topicIds.some(i => inScope(scope)(topicOf(s, i) || {}))));
+  const { subjectId, sacId, topicId, unit } = scope;
+  const d = s.draft, mine = d && (!subjectId || (topicId ? d.topicIds.length === 1 && d.topicIds[0] === topicId : d.topicIds.some(i => inScope(s, scope)(topicOf(s, i) || {}))));
   if (mine) return { kind: 'resume', title: d.sacId ? sacOf(s, d.sacId).name : topicOf(s, d.topicIds[0]).name, why: 'You left this half way. It opens right where you stopped.', cta: 'Carry on', go: { resume: true }, topicId: d.sacId ? null : d.topicIds[0], sacId: d.sacId };
   if (!s.subjects.length) return { kind: 'setup', title: 'Your brain is ready', why: 'Add a subject and its part of the brain opens up.', cta: 'Add your first subject', go: { open: 'add-subject' } };
 
@@ -61,13 +61,15 @@ export function nextStep(s, today, scope = {}) {
     const bits = [m.held && `${m.held} you can recall`, m.fadingCount && `${m.fadingCount} fading`, left && `${left} still dark`].filter(Boolean);
     return { kind: 'study', title: bits.join(', '), why: m.fadingCount ? 'Recall the fading ones and they brighten again.' : left ? 'The dark ones come first.' : 'All of it is lit. Going over it again on a later day is what makes it stay.', cta: 'Study', go: { study: { topicId } }, topicId };
   }
-  const here = s.topics.filter(inScope(scope));
+  const here = s.topics.filter(inScope(s, scope));
   if (!here.length) {
     if (sacId) return { kind: 'setup', title: `What's on this SAC?`, why: 'Add its topics. Each one becomes a place you can go in and study.', cta: 'Add the topics', go: { open: 'add-topic' } };
     if (subjectId) {
-      const sac = s.sacs.find(x => x.subjectId === subjectId);
+      const sac = s.sacs.find(x => x.subjectId === subjectId && (!unit || x.unit === unit));
       if (sac) return { kind: 'setup', title: `${sac.name} is empty`, why: 'Go in and add its topics.', cta: `Open ${sac.name}`, go: { to: { subjectId, sacId: sac.id } } };
-      return { kind: 'setup', title: 'A new part of your brain', why: 'Add the next SAC and its topics go inside it.', cta: 'Add a SAC', go: { open: 'add-sac' }, quiet: { label: 'No SAC yet, just add a topic', go: { open: 'add-topic' } } };
+      const add = { cta: 'Add a SAC', go: { open: 'add-sac' }, quiet: { label: 'No SAC yet, just add a topic', go: { open: 'add-topic' } } };
+      if (unit) return { kind: 'setup', title: `Nothing in Unit ${unit} yet`, why: 'Add a SAC and its topics go inside it.', ...add };
+      return { kind: 'setup', title: 'A new part of your brain', why: 'Add the next SAC and its topics go inside it.', ...add };
     }
     const to = s.sacs[0] || s.subjects[0], name = to.name;
     return { kind: 'setup', title: `${name} is ready to fill`, why: 'Add one topic and you can start studying.', cta: `Open ${name}`, go: { to: s.sacs[0] ? { subjectId: to.subjectId, sacId: to.id } : { subjectId: to.id } } };

@@ -1,9 +1,10 @@
 /* What there is to draw. This is the contract between the app and the look:
-   { key, id, kind: brain|subject|sac|topic|idea, name, detail, light 0..1, tone: dark|green|gold, fading, next, kids }
+   { key, id, kind: brain|subject|sac|topic|idea, name, detail, light 0..1, tone: dark|green|gold, fading, next, off, kids }
+   off = in a unit that is not being shown.
    green = first recalled in the latest visit, gold = recalled again on a later day. */
 import { daysBetween, say } from '../core/days.js';
 import { groupLight, ideaLight, topicLight } from '../core/memory.js';
-import { ideasOf, sacsIn, topicsIn, visitsOf } from '../core/model.js';
+import { ideasOf, sacsIn, topicsIn, unitOf, visitsOf } from '../core/model.js';
 import { shortSubject } from '../core/catalogue.js';
 
 const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
@@ -21,7 +22,7 @@ export function buildTree(s, today, next = {}) {
   };
   const subject = u => {
     const all = s.topics.filter(t => t.subjectId === u.id), sacs = sacsIn(s, u.id, today), soon = sacs.find(x => x.date && x.date >= today);
-    const kids = [...sacs.map(x => sac(x, x === soon)), ...topicsIn(s, u.id, null).map(topic)];
+    const kids = [...sacs.map(x => [x, sac(x, x === soon)]), ...topicsIn(s, u.id, null).map(t => [t, topic(t)])].map(([x, k]) => ({ ...k, off: !!u.unit && unitOf(s, x) !== u.unit }));
     return { key: `s:${u.id}`, id: u.id, kind: 'subject', spot: u.spot, name: shortSubject(u.name), detail: soon ? `SAC ${daysBetween(today, soon.date) ? say(soon.date) : 'today'}` : kids.length ? plural(all.length, 'topic') : 'Empty', ...pickLight(groupLight(s, all, today)), next: kids.some(k => k.next), kids };
   };
   return { key: 'brain', id: null, kind: 'brain', name: 'Your brain', detail: '', light: 0, tone: 'dark', kids: s.subjects.map(subject) };

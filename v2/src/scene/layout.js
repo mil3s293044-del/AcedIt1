@@ -25,6 +25,11 @@ function rows(n, box, minW, minH, clear) {
 }
 
 export function place(node, box) {
+  // another unit's things are not drawn, but keep a place in the middle so going straight to one still zooms in
+  const off = node.kids.filter(k => k.off); if (off.length) {
+    const p = place({ ...node, kids: node.kids.filter(k => !k.off) }, box);
+    return { ...p, kids: [...p.kids, ...off.map(k => ({ ...place(k, box), lx: 0, ly: 0, lz: 0, lr: .3, cw: .64, tucked: true }))] };
+  }
   const n = node.kids.length; if (!n) return { ...node, kids: [], hidden: 0 };
   const brain = node.kind === 'brain', topic = node.kind === 'topic'; let at, shown = n, cw = .64, ch = .5, spots = null;
   let list = node.kids;

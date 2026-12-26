@@ -14,6 +14,7 @@ create table v2_subjects (
   id uuid primary key default gen_random_uuid(),
   student uuid not null default auth.uid() references v2_students on delete cascade,
   name text not null check (length(trim(name)) between 1 and 80),
+  unit smallint check (unit between 1 and 4), -- which unit is being looked at, null = all
   spot smallint not null check (spot between 0 and 6), -- which part of the brain it lives in; it never shifts
   created_at timestamptz not null default now(),
   unique (id, student)
@@ -24,6 +25,7 @@ create table v2_sacs (
   student uuid not null default auth.uid(),
   subject_id uuid not null,
   name text not null check (length(trim(name)) between 1 and 80),
+  unit smallint check (unit between 1 and 4), -- null = not known yet
   date date, -- null = not sure yet
   created_at timestamptz not null default now(),
   foreign key (subject_id, student) references v2_subjects (id, student) on delete cascade,
@@ -35,6 +37,7 @@ create table v2_topics (
   subject_id uuid not null,
   sac_id uuid, -- null = straight in the subject
   name text not null check (length(trim(name)) between 1 and 200),
+  unit smallint check (unit between 1 and 4), -- only counts while there is no SAC
   type text not null default 'ideas',
   created_at timestamptz not null default now(),
   foreign key (subject_id, student) references v2_subjects (id, student) on delete cascade,

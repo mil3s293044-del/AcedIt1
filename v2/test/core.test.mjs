@@ -1,4 +1,5 @@
 /* node --test. The rules a student would notice if they broke. */
+import { buildTree } from '../src/scene/tree.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as M from '../src/core/model.js';
@@ -157,3 +158,30 @@ test('with more than seven subjects the rest share the last place, and each can 
   assert.equal(new Set(shown.map(k => k.spot)).size, 6); assert.ok(p.kids.filter(k => k.tucked).every(k => k.lx === p.moreAt[0] && k.ly === p.moreAt[1])); assert.equal(aims(p).size, 12);
 });
 test('the made-up student opens cleanly', () => { const s = sample(T); assert.deepEqual(M.revive(JSON.stringify(s)), s); assert.equal(nextStep(s, T).kind, 'study'); assert.ok(aims(place({ ...tree('brain', 3, 'subject') }, boxFor(366, 540))).size === 4); });
+
+test('units: read from a name, taken from the SAC, and kept when the SAC goes', () => {
+  assert.deepEqual(['Unit 3 SAC 1', 'U4 AOS 2', 'unit1 test', 'Unit 12', 'SAC 3', 'Menu 3'].map(M.unitIn), [3, 4, 1, null, null, null]);
+  let r = M.addSubject(M.blank(), 'Biology'), s = r.state; const sub = r.id;
+  r = M.addSac(s, sub, 'Unit 3 SAC 1'); s = r.state; const sac = r.id; assert.equal(M.sacOf(s, sac).unit, 3);
+  r = M.addTopics(s, sub, sac, 'Enzymes', 2); s = r.state; const t = r.ids[0], unit = st => M.unitOf(st, M.topicOf(st, t));
+  assert.equal(unit(s), 3); assert.equal(unit(M.edit(s, 'sac', sac, { unit: 4 })), 4);
+  assert.equal(unit(M.remove(s, 'sac', sac)), 3); const off = M.edit(s, 'topic', t, { sacId: '' }); assert.equal(unit(off), 3);
+  assert.equal(unit(M.edit(off, 'topic', t, { sacId: '', unit: null })), null); assert.equal(unit(M.edit(off, 'topic', t, { unit: 9 })), null);
+});
+test('units: Start inside a subject keeps to the unit being shown, and an empty unit offers the next step', () => {
+  const s = sample(T), sub = s.subjects.find(x => x.name === 'Biology').id;
+  const four = nextStep(s, T, { subjectId: sub, unit: 4 }); assert.equal(M.unitOf(s, M.topicOf(s, four.topicId)), 4);
+  assert.equal(M.unitOf(s, M.topicOf(s, nextStep(s, T, { subjectId: sub, unit: 3 }).topicId)), 3);
+  const none = nextStep(s, T, { subjectId: sub, unit: 1 }); assert.equal(none.title, 'Nothing in Unit 1 yet'); assert.equal(none.go.open, 'add-sac');
+  const shown = M.showUnit(s, sub, 1); assert.deepEqual(nextStep(shown, T), nextStep(s, T));
+});
+test('units: only the shown unit is drawn, but the others can still be zoomed straight into', () => {
+  const s = sample(T), sub = s.subjects.find(x => x.name === 'Biology').id, node = u => place(buildTree(M.showUnit(s, sub, u), T), boxFor(366, 540)).kids.find(k => k.id === sub);
+  const seen = u => node(u).kids.filter(k => !k.tucked).map(k => k.name);
+  assert.deepEqual(seen(4), ['Unit 4 SAC 1']); assert.equal(seen(3).length, 2); assert.equal(seen(1).length, 0); assert.equal(seen(null).length, 3);
+  for (const u of [1, 3, 4, null]) { assert.equal(node(u).kids.length, 3); assert.equal(node(u).hidden, 0); }
+});
+test('units: work saved before they existed still opens', () => {
+  const s = sample(T), old = { ...s, sacs: s.sacs.map(({ unit, ...x }) => x), topics: s.topics.map(({ unit, ...x }) => x), subjects: s.subjects.map(({ unit, ...x }) => x) };
+  const back = M.revive(JSON.stringify(old)); assert.equal(back.sacs.find(x => x.name === 'Unit 4 SAC 1').unit, 4); assert.equal(back.sacs.find(x => x.name === 'Fuels SAC').unit, null); buildTree(back, T);
+});

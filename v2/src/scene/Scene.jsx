@@ -7,7 +7,7 @@ import { burstColour, createLook } from './look.js';
 const calmQ = matchMedia('(prefers-reduced-motion: reduce)');
 const PAD = 1.06;
 /* insets: the part of the screen covered by the top bar and the dock, so things sit in the free part */
-export function Scene({ tree, focus, insets, covered, onOpen, onOut, onMore, onArrive, skip }) {
+export function Scene({ tree, focus, insets, covered, onOpen, onOut, onMore, onArrive, skip, shown }) {
   const wrap = useRef(), canvas = useRef(), live = useRef({ cam: null, move: null, light: new Map(), bursts: [], hot: null, yaw: -.4, pitch: 0, drag: null, look: undefined }), [size, setSize] = useState(null);
   const box = useMemo(() => size && boxFor(size.w - insets.right - 24, size.h - insets.top - insets.bottom), [size, insets.top, insets.bottom, insets.right]);
   const world = useMemo(() => { if (!box) return null; const root = place(tree, box); return { root, aim: aims(root) }; }, [tree, box]);
@@ -25,6 +25,8 @@ export function Scene({ tree, focus, insets, covered, onOpen, onOut, onMore, onA
     else L.move = { from: L.cam, to, at: null, ms: moved ? msFor(L.cam, to) : 300, moved };
   }, [here?.c.join(), here?.r, here?.node.key]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (skip && live.current.move) live.current.move.ms = 1; }, [skip]);
+  // showing another unit changes what is here without going anywhere
+  const was = useRef(shown); useEffect(() => { const w = was.current; was.current = shown; if (w && shown && w !== shown && w.split(':')[0] === shown.split(':')[0]) wrap.current.animate([{ opacity: 0 }, { opacity: 1 }], 260); }, [shown]);
   const arrive = useRef(onArrive); arrive.current = onArrive;
 
   // the shape takes a moment to make, so the names are up first and the brain fades in behind them
@@ -46,12 +48,14 @@ export function Scene({ tree, focus, insets, covered, onOpen, onOut, onMore, onA
       if (L.move) { const m = L.move; m.at ??= now; const t = Math.min(1, (now - m.at) / m.ms); L.cam = between(m.from, m.to, EASE(t)); if (t >= 1) { L.move = null; done = m.moved; } }
       if (!L.drag) { L.yaw *= Math.exp(-dt / 900); L.pitch *= Math.exp(-dt / 900); }
       const calm = calmQ.matches, s = calm ? 0 : now / 1000, cam = L.cam, view = viewFrom(cam, { w, h, mid, px: box.px }, (calm ? 0 : L.yaw) + .09 * Math.sin(s * .31), (calm ? 0 : L.pitch) + .05 * Math.sin(s * .23 + 1)), at = new Map();
+      // something out of sight is not new when it comes into view
+      const glow = n => { const l = n.light ** .8; return n.tone === 'gold' ? [l, 0] : [0, l]; }, know = n => { if (!L.light.has(n.key)) L.light.set(n.key, glow(n)); n.kids.forEach(know); };
       const walk = (n, c, r, alpha) => {
-        const open = n.kind === 'brain' ? 1 : openness(cam, c, r), l = n.light ** .8, goal = n.tone === 'gold' ? [l, 0] : [0, l], had = L.light.get(n.key), was = had || (L.settled ? [0, 0] : goal);
+        const open = n.kind === 'brain' ? 1 : openness(cam, c, r), goal = glow(n), had = L.light.get(n.key), was = had || (L.settled ? [0, 0] : goal);
         const lit = calm ? goal : was.map((v, i) => Math.abs(goal[i] - v) < .004 ? goal[i] : v + (goal[i] - v) * (1 - Math.exp(-dt / 280))); if (lit[0] !== goal[0] || lit[1] !== goal[1]) L.easing = true; L.light.set(n.key, lit);
         if (!calm && L.settled && (!had || (goal[0] + goal[1] > was[0] + was[1] + .3 && seen.get(n.key) !== n.light))) { seen.set(n.key, n.light); L.bursts.push({ c, r: r * (n.kind === 'idea' ? 1.3 : .45), k: burstColour(goal), t: now + (n.kind === 'idea' ? L.bursts.length * 180 : 60) }); }
         const it = { node: n, c, r, open, alpha, lit, hot: L.hot === n.key, k: spread + (1 - spread) * open, kids: [] }; let most = 0;
-        const raw = n.kids.filter(k => !k.tucked || n.kind === 'brain' || path.has(k.key)).map(k => { const p = [k.lx, k.ly, k.lz].map((v, i) => c[i] + v * r * it.k), o = openness(cam, p, k.lr * r); most = Math.max(most, o); return [k, p, o]; });
+        const raw = n.kids.filter(k => !k.tucked || n.kind === 'brain' || path.has(k.key) || know(k)).map(k => { const p = [k.lx, k.ly, k.lz].map((v, i) => c[i] + v * r * it.k), o = openness(cam, p, k.lr * r); most = Math.max(most, o); return [k, p, o]; });
         // seen from outside, a SAC shows its topics as small lights; a subject or topic keeps its contents to itself
         for (const [k, p, o] of raw) it.kids.push(walk(k, p, k.lr * r * (.62 + .38 * open), alpha * (n.kind === 'sac' ? Math.max(open, .85) : open) * (1 - (most - o))));
         it.shell = alpha * (1 - most); at.set(n.key, it); return it;

@@ -43,10 +43,14 @@ export function Home({ s, problem, undo, store, today }) {
     if (keyOf(to) === keyOf(scope)) land.current(); else setFlight(to);
   };
   const act = g => { if (g.resume) study(null); else if (g.study) study(g.study); else if (g.to) go(g.to); else setSheet({ kind: g.open }); };
-  const step = useMemo(() => nextStep(s, today, scope), [s, today, scope.subjectId, scope.sacId, scope.topicId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const step = useMemo(() => nextStep(s, today, at === 'subject' ? { ...scope, unit: it.unit } : scope), [s, today, scope.subjectId, scope.sacId, scope.topicId]); // eslint-disable-line react-hooks/exhaustive-deps
   const home = useMemo(() => nextStep(s, today), [s, today]);
   const tree = useMemo(() => buildTree(s, today, home), [s, today, home]);
   const open = n => { if (n.kind === 'idea') return setSheet({ kind: 'details', of: 'idea', id: n.id }); if (n.kind === 'topic') return go(topicScope(M.topicOf(s, n.id))); go(n.kind === 'sac' ? { subjectId: M.sacOf(s, n.id).subjectId, sacId: n.id } : { subjectId: n.id }); };
+
+  // going into something from another unit shows that unit, so coming back out never hides where you just were
+  const sub = scope.subjectId && M.subjectOf(s, scope.subjectId), inside = at === 'topic' || at === 'sac' ? M.unitOf(s, it) : undefined;
+  useEffect(() => { if (sub?.unit && inside !== undefined && inside !== sub.unit) store.set(st => M.showUnit(st, sub.id, inside)); }, [sub?.id, sub?.unit, inside, store]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const dock = useRef(), title = useRef(), [ins, setIns] = useState({ top: 70, bottom: 190, right: 0 });
   useEffect(() => { const f = () => { if (!dock.current) return; const side = matchMedia(SIDE).matches, r = side ? dock.current.offsetWidth : 0, b = side ? 34 : Math.round(dock.current.offsetHeight), t = Math.round(title.current ? title.current.offsetTop + title.current.offsetHeight + 6 : 64); setIns(o => Math.abs(o.top - t) < 3 && Math.abs(o.bottom - b) < 3 && Math.abs(o.right - r) < 3 ? o : { top: t, bottom: b, right: r }); }; const ro = new ResizeObserver(f); if (dock.current) ro.observe(dock.current); if (title.current) ro.observe(title.current); f(); return () => ro.disconnect(); }, [path, studying]);
@@ -54,13 +58,13 @@ export function Home({ s, problem, undo, store, today }) {
 
   const ADD = { brain: ['add-subject', 'Add a subject'], subject: ['add-sac', 'Add'], sac: ['add-topic', 'Add a topic'], topic: ['add-idea', 'Add an idea'] }[at];
   const showRing = at === 'topic' ? M.ideasOf(s, scope.topicId).length : step.go.open !== ADD[0];
-  const under = at === 'sac' ? sacWhen(it, today) : at === 'topic' ? (it.sacId ? M.sacOf(s, it.sacId).name : M.subjectOf(s, it.subjectId).name) : at === 'subject' && !s.sacs.some(x => x.subjectId === it.id) && !s.topics.some(t => t.subjectId === it.id) ? 'Nothing in here yet' : '';
+  const under = at === 'sac' ? [it.unit && !M.unitIn(it.name) && `Unit ${it.unit}`, sacWhen(it, today)].filter(Boolean).join(', ') : at === 'topic' ? (it.sacId ? M.sacOf(s, it.sacId).name : M.subjectOf(s, it.subjectId).name) : at === 'subject' && !s.sacs.some(x => x.subjectId === it.id) && !s.topics.some(t => t.subjectId === it.id) ? 'Nothing in here yet' : '';
   const back = parent && (parent.sacId ? M.sacOf(s, parent.sacId).name : parent.subjectId ? M.subjectOf(s, parent.subjectId).name : 'Your brain');
   const close = () => setSheet(null), common = { s, store, go, scope, today, onClose: close, study };
   return <div className="app" data-flying={flight ? '' : undefined} style={{ '--dock': `${ins.bottom}px` }}>
-    <Scene tree={tree} focus={keyOf(flight || scope)} insets={ins} covered={studying && !flight} skip={skip} onOpen={open} onOut={at === 'brain' ? undefined : out} onMore={() => setSheet({ kind: 'all' })} onArrive={() => { if (flight) land.current?.(); }} />
+    <Scene tree={tree} focus={keyOf(flight || scope)} insets={ins} shown={sub ? `${sub.id}:${sub.unit || 'all'}` : undefined} covered={studying && !flight} skip={skip} onOpen={open} onOut={at === 'brain' ? undefined : out} onMore={() => setSheet({ kind: 'all' })} onArrive={() => { if (flight) land.current?.(); }} />
     {!studying && <><header className="top">{back ? <button type="button" className="back" onClick={out}><Icon d={LEFT} />{back}</button> : <>{CONFIG.extraLinks.map(l => <Link className="toplink" key={l.to} to={l.to}>{l.label}</Link>)}<button type="button" className="pic" aria-label="You and your settings" onClick={() => setSheet({ kind: 'me' })}>{s.me.name.trim()[0]?.toUpperCase() || <Icon d="M12 12a4 4 0 100-8 4 4 0 000 8zM4.5 20a7.5 7.5 0 0115 0" />}</button></>}</header>
-      {it ? <div className="title rise" key={path} ref={title}><button type="button" onClick={() => setSheet({ kind: 'details', of: at, id: it.id })}><h1>{it.name}</h1><Icon d={PENCIL} /><span className="sr">Change</span></button>{under && <p>{under}</p>}</div> : <h1 className="sr">Your brain</h1>}
+      {it ? <div className="title rise" key={path} ref={title}><button type="button" onClick={() => setSheet({ kind: 'details', of: at, id: it.id })}><h1>{it.name}</h1><Icon d={PENCIL} /><span className="sr">Change</span></button>{under && <p>{under}</p>}{at === 'subject' && <div className="units" role="group" aria-label="Which unit to show"><span aria-hidden="true">Unit</span>{[null, ...M.UNITS].map(u => <button type="button" key={u} aria-label={u ? `Unit ${u}` : 'All units'} aria-pressed={(it.unit || null) === u} onClick={() => store.set(st => M.showUnit(st, it.id, u))}>{u || 'All'}</button>)}</div>}</div> : <h1 className="sr">Your brain</h1>}
       <div className="dock" ref={dock}><div className="dock-in rise" key={`${path}${step.title}`}><h2>{step.title}</h2><p>{step.why}</p><button type="button" className="main" onClick={() => act(step.go)}>{step.cta}</button>{step.quiet && <button type="button" className="quiet" onClick={() => act(step.quiet.go)}>{step.quiet.label}</button>}</div></div>
       {!!showRing && <button type="button" className="ring" onClick={() => setSheet({ kind: ADD[0], ring: true })}><i />{ADD[1]}</button>}</>}
     {flight && <button type="button" className="sky" aria-label="Skip ahead" onClick={() => setSkip(true)} />}
