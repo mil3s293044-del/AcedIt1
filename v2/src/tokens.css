@@ -1,0 +1,9 @@
+/* The look's numbers, in one place. Colours, type and timing only. */
+:root {
+  --night: radial-gradient(120% 90% at 50% 42%, #0E3A2A 0%, #06170F 58%, #020A07 100%);
+  --felt: #0D3F2C; --felt-lit: #19664666; --edge: #04170F;
+  --ink: #F2FAF5; --soft: #B9D3C6; --stock: #FEFFFD; --cink: #14201A; --csoft: #54635B; --cline: #DCE5DF;
+  --act: #86E04C; --act-ink: #0C2413; --green: #96EC5C; --gold: #FFBE52; --panel: #0B2A1E; --line: #F2FAF526;
+  --head: 'Gabarito', system-ui, sans-serif; --body: 'Inter', system-ui, sans-serif;
+  --ease: cubic-bezier(.22, 1, .36, 1); --press: 120ms; --open: 200ms; --turn: 380ms; --deal: 460ms; --earned: 900ms;
+}
