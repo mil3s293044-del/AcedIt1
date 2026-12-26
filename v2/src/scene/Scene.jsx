@@ -5,7 +5,7 @@ import { between, EASE, msFor, MS, openness, viewFrom } from './camera.js';
 import { burstColour, createLook } from './look.js';
 
 const calmQ = matchMedia('(prefers-reduced-motion: reduce)');
-const PAD = 1.06;
+const PAD = 1.06, unitNo = v => +v.split(':')[1] || 0;
 /* insets: the part of the screen covered by the top bar and the dock, so things sit in the free part */
 export function Scene({ tree, focus, insets, covered, onOpen, onOut, onMore, onArrive, skip, shown }) {
   const wrap = useRef(), canvas = useRef(), live = useRef({ cam: null, move: null, light: new Map(), bursts: [], hot: null, yaw: -.4, pitch: 0, drag: null, look: undefined }), [size, setSize] = useState(null);
@@ -26,7 +26,7 @@ export function Scene({ tree, focus, insets, covered, onOpen, onOut, onMore, onA
   }, [here?.c.join(), here?.r, here?.node.key]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (skip && live.current.move) live.current.move.ms = 1; }, [skip]);
   // showing another unit changes what is here without going anywhere
-  const was = useRef(shown); useEffect(() => { const w = was.current; was.current = shown; if (w && shown && w !== shown && w.split(':')[0] === shown.split(':')[0]) wrap.current.animate([{ opacity: 0 }, { opacity: 1 }], 260); }, [shown]);
+  const was = useRef(shown); useEffect(() => { const w = was.current; was.current = shown; if (w && shown && w !== shown && w.split(':')[0] === shown.split(':')[0]) wrap.current.animate(calmQ.matches ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: `translateX(${unitNo(shown) > unitNo(w) ? 34 : -34}px)` }, { opacity: 1, transform: 'none' }], { duration: 340, easing: 'cubic-bezier(.22,1,.36,1)' }); }, [shown]);
   const arrive = useRef(onArrive); arrive.current = onArrive;
 
   // the shape takes a moment to make, so the names are up first and the brain fades in behind them

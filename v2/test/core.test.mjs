@@ -185,3 +185,8 @@ test('units: work saved before they existed still opens', () => {
   const s = sample(T), old = { ...s, sacs: s.sacs.map(({ unit, ...x }) => x), topics: s.topics.map(({ unit, ...x }) => x), subjects: s.subjects.map(({ unit, ...x }) => x) };
   const back = M.revive(JSON.stringify(old)); assert.equal(back.sacs.find(x => x.name === 'Unit 4 SAC 1').unit, 4); assert.equal(back.sacs.find(x => x.name === 'Fuels SAC').unit, null); buildTree(back, T);
 });
+test('units: with every unit on show, a SAC says its unit unless its name already does', () => {
+  const s = sample(T), sub = s.subjects.find(x => x.name === 'Biology').id, x = s.sacs.find(c => c.name === 'Unit 4 SAC 1');
+  const line = st => buildTree(st, T).kids.find(k => k.id === sub).kids.find(k => k.id === x.id).detail, renamed = M.edit(s, 'sac', x.id, { name: 'Evolution SAC' });
+  assert.doesNotMatch(line(s), /Unit/); assert.match(line(renamed), /^Unit 4, /); assert.doesNotMatch(line(M.showUnit(renamed, sub, 4)), /Unit/);
+});

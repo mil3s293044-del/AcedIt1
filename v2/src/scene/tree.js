@@ -4,7 +4,7 @@
    green = first recalled in the latest visit, gold = recalled again on a later day. */
 import { daysBetween, say } from '../core/days.js';
 import { groupLight, ideaLight, topicLight } from '../core/memory.js';
-import { ideasOf, sacsIn, topicsIn, unitOf, visitsOf } from '../core/model.js';
+import { ideasOf, sacsIn, topicsIn, unitIn, unitOf, visitsOf } from '../core/model.js';
 import { shortSubject } from '../core/catalogue.js';
 
 const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
@@ -22,10 +22,12 @@ export function buildTree(s, today, next = {}) {
   };
   const subject = u => {
     const all = s.topics.filter(t => t.subjectId === u.id), sacs = sacsIn(s, u.id, today), soon = sacs.find(x => x.date && x.date >= today);
-    const kids = [...sacs.map(x => [x, sac(x, x === soon)]), ...topicsIn(s, u.id, null).map(t => [t, topic(t)])].map(([x, k]) => ({ ...k, off: !!u.unit && unitOf(s, x) !== u.unit }));
+    const kids = [...sacs.map(x => [x, unitNamed(u, x, sac(x, x === soon))]), ...topicsIn(s, u.id, null).map(t => [t, topic(t)])].map(([x, k]) => ({ ...k, off: !!u.unit && unitOf(s, x) !== u.unit }));
     return { key: `s:${u.id}`, id: u.id, kind: 'subject', spot: u.spot, name: shortSubject(u.name), detail: soon ? `SAC ${daysBetween(today, soon.date) ? say(soon.date) : 'today'}` : kids.length ? plural(all.length, 'topic') : 'Empty', ...pickLight(groupLight(s, all, today)), next: kids.some(k => k.next), kids };
   };
   return { key: 'brain', id: null, kind: 'brain', name: 'Your brain', detail: '', light: 0, tone: 'dark', kids: s.subjects.map(subject) };
 }
+// with every unit on show, a SAC says which one it is in, unless its name already does
+const unitNamed = (u, x, k) => u.unit || !x.unit || unitIn(x.name) ? k : { ...k, detail: `Unit ${x.unit}, ${k.detail === 'No date yet' ? 'no date yet' : k.detail}` };
 const pickLight = ({ light, tone, fading }) => ({ light, tone, fading });
 export const keyOf = ({ subjectId, sacId, topicId } = {}) => topicId ? `t:${topicId}` : sacId ? `c:${sacId}` : subjectId ? `s:${subjectId}` : 'brain';
