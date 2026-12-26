@@ -1,4 +1,5 @@
 /* node --test. The rules a student would notice if they broke. */
+import { waysInto } from '../src/core/ways.js';
 import { buildTree } from '../src/scene/tree.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,7 +8,7 @@ import { addDays, daysBetween, monthWeeks, say } from '../src/core/days.js';
 import { ideaLight, topicLight } from '../src/core/memory.js';
 import { answer, begin, screenOf, visitsFrom } from '../src/core/session.js';
 import { nextStep, otherPicks, pick } from '../src/core/next.js';
-import { pathTo, scopeFrom, settle, up } from '../src/core/paths.js';
+import { pathTo, placeOf, scopeFrom, settle, topicScope, unitScope, up } from '../src/core/paths.js';
 import { createStore } from '../src/store/store.js';
 import { sample } from '../src/store/sample.js';
 import { aims, boxFor, place } from '../src/scene/layout.js';
@@ -82,9 +83,10 @@ test('a practice test mixes the topics', () => {
 test('Start always has something to do, from the very first screen', () => {
   assert.equal(nextStep(M.blank(), T).go.open, 'add-subject');
   let { state: s, id: subjectId } = M.addSubject(M.blank(), 'Biology'); assert.deepEqual(nextStep(s, T).go, { to: { subjectId } });
-  assert.equal(nextStep(s, T, { subjectId }).go.open, 'add-sac'); assert.equal(nextStep(s, T, { subjectId }).quiet.go.open, 'add-topic');
-  let r = M.addSac(s, subjectId, 'SAC 1'); s = r.state; const sacId = r.id; assert.deepEqual(nextStep(s, T, { subjectId }).go, { to: { subjectId, sacId } }); assert.equal(nextStep(s, T, { subjectId, sacId }).go.open, 'add-topic');
-  r = M.addTopics(s, subjectId, sacId, 'Enzymes'); s = r.state; assert.deepEqual(nextStep(s, T).go, { study: { topicId: r.ids[0] } }); assert.deepEqual(nextStep(s, T, { subjectId, sacId, topicId: r.ids[0] }).go, { study: { topicId: r.ids[0] } });
+  for (const sc of [{ subjectId }, { subjectId, unit: 2 }]) { assert.equal(nextStep(s, T, sc).go.open, 'add-topic'); assert.equal(nextStep(s, T, sc).quiet.go.open, 'add-sac'); }
+  let r = M.addSac(s, subjectId, 'Unit 3 SAC 1'); s = r.state; const sacId = r.id; assert.deepEqual(nextStep(s, T).go, { to: { subjectId, unit: 3 } });
+  for (const sc of [{ subjectId }, { subjectId, unit: 3 }]) assert.deepEqual(nextStep(s, T, sc).go, { open: 'add-topic', sacId }); assert.equal(nextStep(s, T, { subjectId, unit: 4 }).title, 'Nothing in Unit 4 yet');
+  r = M.addTopics(s, subjectId, sacId, 'Enzymes'); s = r.state; const topicId = r.ids[0]; for (const sc of [undefined, { subjectId }, { subjectId, unit: 3 }, { subjectId, unit: 3, topicId }]) assert.deepEqual(nextStep(s, T, sc).go, { study: { topicId } });
 });
 test('Start says only what it knows', () => {
   const { s } = make(null); assert.equal(nextStep(s, T).why, 'You haven’t started this one yet.'.replace('’', "'")); assert.doesNotMatch(nextStep(s, T).why, /class/);
@@ -103,21 +105,26 @@ test('2,000 made-up students: Start never breaks and always points at something 
   let seed = 7; const R = n => { seed = Math.imul(seed ^ seed >>> 15, 2246822519) + 1 | 0; return (seed >>> 0) % n; };
   for (let k = 0; k < 2000; k++) {
     let s = M.blank(); if (R(3)) s = M.setMe(s, { nights: [R(7), R(7)], mins: [15, 25, 40][R(3)] });
-    for (let a = R(4); a--;) { const r = M.addSubject(s, `S${a}`); s = r.state; for (let b = R(4); b--;) s = M.addSac(s, r.id, `C${b}`, R(4) ? addDays(T, R(30) - 6) : null).state;
-      for (const c of [null, ...s.sacs.filter(x => x.subjectId === r.id).map(x => x.id)]) for (let t = R(4); t--;) { const q = M.addTopics(s, r.id, c, `T${t}`); s = q.state; if (R(3)) { s = M.addIdeas(s, q.ids[0], 'a\nb').state; for (const ago of [20, 9, 4, 1, 0]) if (!R(3)) s = visit(s, q.ids[0], ago, [R(3), R(3)], R(9) || !c ? {} : { mode: R(2) ? 'mock' : 'look', sacId: c }); } } }
-    const scopes = [{}, ...s.subjects.map(x => ({ subjectId: x.id })), ...s.sacs.map(x => ({ subjectId: x.subjectId, sacId: x.id })), ...s.topics.map(t => ({ subjectId: t.subjectId, sacId: t.sacId || undefined, topicId: t.id }))];
+    for (let a = R(4); a--;) { const r = M.addSubject(s, `S${a}`); s = r.state; for (let b = R(4); b--;) s = M.addSac(s, r.id, `C${b}`, R(4) ? addDays(T, R(30) - 6) : null, R(5)).state;
+      for (const c of [null, ...s.sacs.filter(x => x.subjectId === r.id).map(x => x.id)]) for (let t = R(4); t--;) { const q = M.addTopics(s, r.id, c, `T${t}`, R(5)); s = q.state; if (R(3)) { s = M.addIdeas(s, q.ids[0], 'a\nb').state; for (const ago of [20, 9, 4, 1, 0]) if (!R(3)) s = visit(s, q.ids[0], ago, [R(3), R(3)], R(9) || !c ? {} : { mode: R(2) ? 'mock' : 'look', sacId: c }); } } }
+    const scopes = [{}, ...s.subjects.map(x => ({ subjectId: x.id })), ...s.subjects.flatMap(x => [0, 1, 2, 3, 4].map(unit => ({ subjectId: x.id, unit }))), ...s.topics.map(t => topicScope(s, t))];
     for (const sc of scopes) { const n = nextStep(s, T, sc), m = `student ${k} ${JSON.stringify(sc)} ${JSON.stringify(n)}`; assert.ok(n.title && n.why && n.cta, m); assert.doesNotMatch(`${n.title}${n.why}${n.cta}`, /undefined|NaN|null|Don't|Fix it|\bMove\b|Embarrassing|No excuses/, m);
-      const st = n.go.study; if (st?.topicId) assert.ok(M.topicOf(s, st.topicId), m); if (st?.sacId) assert.ok(begin(s, st, T).queue.length, m); if (sc.sacId && st?.topicId) assert.equal(M.topicOf(s, st.topicId).sacId, sc.sacId, m); }
+      const st = n.go.study; if (st?.topicId) assert.ok(M.topicOf(s, st.topicId), m); if (st?.sacId) assert.ok(begin(s, st, T).queue.length, m); if (sc.unit != null && st) assert.equal(placeOf(s, st).unit, sc.unit, m); }
   }
 });
 
 test('every level has an address, and one step out is always its parent', () => {
-  const sc = { subjectId: 'a', sacId: 'b', topicId: 'c' }; assert.equal(pathTo(sc), '/s/a/sac/b/t/c'); assert.deepEqual(scopeFrom(pathTo(sc)), sc); assert.deepEqual(scopeFrom('/s/a/t/c'), { subjectId: 'a', topicId: 'c' }); assert.deepEqual(scopeFrom('/'), {}); assert.equal(scopeFrom('/nope'), null);
-  const walk = []; for (let x = sc; x; x = up(x)) walk.push(pathTo(x)); assert.deepEqual(walk, ['/s/a/sac/b/t/c', '/s/a/sac/b', '/s/a', '/']); assert.deepEqual(up({ subjectId: 'a', topicId: 'c' }).sacId, undefined);
+  const sc = { subjectId: 'a', unit: 3, topicId: 'c' }; assert.equal(pathTo(sc), '/s/a/u/3/t/c'); assert.deepEqual(scopeFrom(pathTo(sc)), sc); assert.deepEqual(scopeFrom('/s/a/u/0'), { subjectId: 'a', unit: 0 }); assert.deepEqual(scopeFrom('/'), {}); for (const p of ['/nope', '/s/a/u/5']) assert.equal(scopeFrom(p), null);
+  const walk = []; for (let x = sc; x; x = up(x)) walk.push(pathTo(x)); assert.deepEqual(walk, ['/s/a/u/3/t/c', '/s/a/u/3', '/s/a', '/']);
 });
-test('an address to something removed lands on the nearest level left', () => {
-  const { s, subjectId, sacId, topicId } = make(); assert.deepEqual(settle(M.remove(s, 'topic', topicId), { subjectId, sacId, topicId }), { subjectId, sacId }); assert.deepEqual(settle(M.remove(s, 'subject', subjectId), { subjectId, sacId, topicId }), {}); assert.deepEqual(settle(s, null), {});
-  assert.equal(settle(M.remove(s, 'sac', sacId), { subjectId, sacId, topicId }).topicId, topicId);
+test('an address to something moved or removed lands on the nearest level left', () => {
+  const { s, subjectId, sacId, topicId } = make(), in3 = M.edit(s, 'sac', sacId, { unit: 3 }), at = { subjectId, unit: 3, topicId };
+  assert.deepEqual(settle(in3, at), at); assert.deepEqual(settle(M.remove(in3, 'topic', topicId), at), { subjectId, unit: 3 }); assert.deepEqual(settle(M.remove(in3, 'subject', subjectId), at), {}); assert.deepEqual(settle(s, null), {});
+  assert.equal(settle(M.edit(in3, 'sac', sacId, { unit: 4 }), at).unit, 4, 'its SAC changed unit'); assert.deepEqual(settle(s, { subjectId, topicId }), { subjectId, unit: 0, topicId });
+  assert.deepEqual(settle(s, { subjectId, unit: 0 }), { subjectId, unit: 0 }); assert.deepEqual(settle(in3, { subjectId, unit: 0 }), { subjectId }, 'nothing is without a unit');
+});
+test('addresses from when a SAC was a level still open the right place', () => {
+  const { s, subjectId, sacId, topicId } = make(), in3 = M.edit(s, 'sac', sacId, { unit: 3 }); assert.deepEqual(settle(in3, scopeFrom(`/s/${subjectId}/sac/${sacId}`)), { subjectId, unit: 3 }); assert.deepEqual(settle(in3, scopeFrom(`/s/${subjectId}/sac/${sacId}/t/${topicId}`)), { subjectId, unit: 3, topicId }); assert.deepEqual(settle(in3, scopeFrom(`/s/${subjectId}/sac/gone`)), { subjectId });
 });
 
 test('work that cannot be read is never written over', () => {
@@ -131,9 +138,26 @@ test('a removal can be undone, once', () => {
 });
 
 const tree = (kind, n, kid = 'topic') => ({ key: 'r', kind, kids: Array.from({ length: n }, (_, i) => ({ key: `k${i}`, kind: kid, kids: [] })) });
-test('names never overlap and nothing is out of reach, phone or laptop, 1 to 40 things', () => {
-  for (const [w, h] of [[366, 540], [336, 380], [1256, 560], [800, 700]]) { const box = boxFor(w, h); for (let n = 1; n <= 40; n++) { const p = place(tree('sac', n), box); assert.equal(p.kids.length, n); p.kids = p.kids.filter(k => !k.tucked); assert.equal(p.kids.length + p.hidden, n); if (p.hidden) assert.ok(p.moreAt);
-    p.kids.forEach((a, i) => { assert.ok(Math.abs(a.lx) <= box.hx + .01 && Math.abs(a.ly) <= box.hy + .01); p.kids.slice(0, i).forEach(b => { const dx = Math.abs(a.lx - b.lx) * box.px, dy = Math.abs(a.ly - b.ly) * box.px; assert.ok(dx > 88 || dy > 80, `${w}x${h} n=${n}: ${dx} ${dy}`); }); }); } }
+const SIZES = [[366, 540], [296, 300], [336, 380], [1256, 560], [800, 700], [420, 300]];
+const unitWith = counts => { let s = M.blank(), r = M.addSubject(s, 'Biology'); s = r.state; const sub = r.id; counts.forEach((n, i) => { let sac = null; if (i < counts.length - 1) { r = M.addSac(s, sub, `SAC ${i}`, addDays(T, i + 3), 3); s = r.state; sac = r.id; } for (let k = 0; k < n; k++) s = M.addTopics(s, sub, sac, `T${i}.${k}`, 3).state; }); return { s, sub }; };
+const cell = (st, sub, box, n) => place(buildTree(st, T), box).kids.find(k => k.id === sub).kids.find(k => k.unit === n);
+test('inside a unit no name overlaps another, every topic sits in its own SAC, and nothing is out of reach', () => {
+  // the last number is topics on no SAC
+  for (const [w, h] of SIZES) for (const counts of [[0], [1], [5], [14], [30], [0, 0], [1, 0], [4, 0], [2, 2], [4, 2, 1], [6, 6, 3], [1, 1, 1, 1, 1, 1, 0], [40, 3], [0, 0, 0, 0, 0, 0, 0, 5]]) {
+    const { s, sub } = unitWith(counts), box = boxFor(w, h), u = cell(s, sub, box, 3), on = u.kids.filter(k => !k.tucked), m = `${w}x${h} ${counts}`, px = v => v * box.px;
+    assert.equal(u.kids.length, counts.reduce((a, b) => a + b, 0), m); assert.equal(on.length + u.hidden, u.kids.length, m); if (u.hidden || u.groups.length < u.kids.reduce((q, k) => q.add(k.group), new Set()).size) assert.ok(u.moreAt, m);
+    for (const g of u.groups) { assert.ok(px(Math.abs(g.x) + g.w / 2) <= w / 2 + 1 && px(Math.abs(g.y) + g.h / 2) <= h / 2 + 1, `${m} chamber off the edge`); for (const o of u.groups) if (o !== g) assert.ok(px(Math.abs(g.x - o.x)) >= px(g.w + o.w) / 2 - 1 || px(Math.abs(g.y - o.y)) >= px(g.h + o.h) / 2 - 1, `${m} chambers overlap`); }
+    on.forEach((a, i) => { const g = u.groups.find(x => x.id === (s.topics.find(t => t.id === a.id).sacId || null)); assert.ok(g && Math.abs(a.lx - g.x) < g.w / 2 && Math.abs(a.ly - g.y) < g.h / 2, `${m} ${a.name} outside its SAC`);
+      if (u.moreAt) assert.ok(px(Math.abs(a.ly - u.moreAt[1])) > 40 || px(Math.abs(a.lx - u.moreAt[0])) > 88, `${m} on the more button`);
+      on.slice(0, i).forEach(b => { const dx = px(Math.abs(a.lx - b.lx)), dy = px(Math.abs(a.ly - b.ly)); assert.ok(dx > 88 || dy > 70, `${m}: ${dx} ${dy}`); }); });
+  }
+});
+test('a subject shows all four units side by side, and a fifth only for things with no unit', () => {
+  const s = sample(T), sub = s.subjects.find(x => x.name === 'Biology').id; let more = M.addTopics(s, sub, null, 'Loose').state;
+  for (const [w, h] of SIZES) for (const [st, n] of [[s, 4], [more, 5]]) { const box = boxFor(w, h), p = place(buildTree(st, T), box).kids.find(k => k.id === sub); assert.deepEqual(p.kids.map(k => k.unit), [1, 2, 3, 4, 0].slice(0, n)); assert.deepEqual(p.kids.map(k => k.kids.length), [0, 0, 6, 2, 1].slice(0, n));
+    p.kids.forEach((a, i) => { assert.ok(a.lr * box.px >= 38, `${w}x${h} cell too small`); assert.ok(Math.abs(a.lx) + a.lr <= box.hx + .02 && a.ly + a.lr <= box.hy + .02 && (a.ly - a.lr) * box.px >= -box.hy * box.px + 38, `${w}x${h}`);
+      p.kids.slice(0, i).forEach(b => assert.ok(Math.hypot(a.lx - b.lx, a.ly - b.ly) >= a.lr + b.lr, `${w}x${h} cells touch`)); for (const k of a.kids) assert.ok(Math.hypot(...k.near) + k.nr <= 1.01, 'a topic is seen inside its unit'); }); }
+  assert.ok(place(buildTree(s, T), boxFor(1256, 560)).kids.find(k => k.id === sub).kids[2].kids.some(k => k.read), 'on a laptop some names can be read from the subject');
 });
 test('the camera starts and ends exactly right, and keeps what was tapped inside the screen', () => {
   const a = { c: [0, 0, 0], r: 1 }, b = { c: [.6, .4, .3], r: .25 }; assert.deepEqual(between(a, b, 0), a); assert.deepEqual(between(a, b, 1), b);
@@ -168,25 +192,34 @@ test('units: read from a name, taken from the SAC, and kept when the SAC goes', 
   assert.equal(unit(M.remove(s, 'sac', sac)), 3); const off = M.edit(s, 'topic', t, { sacId: '' }); assert.equal(unit(off), 3);
   assert.equal(unit(M.edit(off, 'topic', t, { sacId: '', unit: null })), null); assert.equal(unit(M.edit(off, 'topic', t, { unit: 9 })), null);
 });
-test('units: Start inside a subject keeps to the unit being shown, and an empty unit offers the next step', () => {
-  const s = sample(T), sub = s.subjects.find(x => x.name === 'Biology').id;
-  const four = nextStep(s, T, { subjectId: sub, unit: 4 }); assert.equal(M.unitOf(s, M.topicOf(s, four.topicId)), 4);
-  assert.equal(M.unitOf(s, M.topicOf(s, nextStep(s, T, { subjectId: sub, unit: 3 }).topicId)), 3);
-  const none = nextStep(s, T, { subjectId: sub, unit: 1 }); assert.equal(none.title, 'Nothing in Unit 1 yet'); assert.equal(none.go.open, 'add-sac');
-  const shown = M.showUnit(s, sub, 1); assert.deepEqual(nextStep(shown, T), nextStep(s, T));
+test('units: Start inside a unit keeps to it, and Start on the brain looks at everything', () => {
+  const s = sample(T), subjectId = s.subjects.find(x => x.name === 'Biology').id; for (const unit of [3, 4]) assert.equal(M.unitOf(s, M.topicOf(s, nextStep(s, T, { subjectId, unit }).topicId)), unit);
+  assert.equal(nextStep(s, T, { subjectId, unit: 1 }).go.open, 'add-topic');
 });
-test('units: only the shown unit is drawn, but the others can still be zoomed straight into', () => {
-  const s = sample(T), sub = s.subjects.find(x => x.name === 'Biology').id, node = u => place(buildTree(M.showUnit(s, sub, u), T), boxFor(366, 540)).kids.find(k => k.id === sub);
-  const seen = u => node(u).kids.filter(k => !k.tucked).map(k => k.name);
-  assert.deepEqual(seen(4), ['Unit 4 SAC 1']); assert.equal(seen(3).length, 2); assert.equal(seen(1).length, 0); assert.equal(seen(null).length, 3);
-  for (const u of [1, 3, 4, null]) { assert.equal(node(u).kids.length, 3); assert.equal(node(u).hidden, 0); }
+test('units: a SAC is a group inside its unit, soonest first, with topics on no SAC last', () => {
+  const s = M.addTopics(sample(T), sample(T).subjects[0].id, null, 'x').state, sub = s.subjects.find(x => x.name === 'Biology').id, st = M.addTopics(s, sub, null, 'Loose', 3).state;
+  const u = buildTree(st, T).kids.find(k => k.id === sub).kids[2]; assert.deepEqual(u.groups.map(g => [g.name, g.count]), [['SAC 1', 4], ['SAC 2', 2], ['', 1]]); assert.equal(u.detail.replaceAll('\u00a0', ' '), `SAC ${say(addDays(T, 9))}`); assert.equal(u.kids.at(-1).name, 'Loose'); assert.equal(unitScope(st, st.sacs[0]).unit, 3);
 });
 test('units: work saved before they existed still opens', () => {
-  const s = sample(T), old = { ...s, sacs: s.sacs.map(({ unit, ...x }) => x), topics: s.topics.map(({ unit, ...x }) => x), subjects: s.subjects.map(({ unit, ...x }) => x) };
-  const back = M.revive(JSON.stringify(old)); assert.equal(back.sacs.find(x => x.name === 'Unit 4 SAC 1').unit, 4); assert.equal(back.sacs.find(x => x.name === 'Fuels SAC').unit, null); buildTree(back, T);
+  const s = sample(T), old = { ...s, sacs: s.sacs.map(({ unit, ...x }) => x), topics: s.topics.map(({ unit, ...x }) => x), subjects: s.subjects.map(x => ({ ...x, unit: 3 })) }; // and from when a subject could be filtered to one unit
+  const back = M.revive(JSON.stringify(old)); assert.equal(back.sacs.find(x => x.name === 'Unit 4 SAC 1').unit, 4); assert.equal(back.sacs.find(x => x.name === 'Fuels SAC').unit, null); assert.ok(back.subjects.every(x => !('unit' in x))); buildTree(back, T);
 });
-test('units: with every unit on show, a SAC says its unit unless its name already does', () => {
-  const s = sample(T), sub = s.subjects.find(x => x.name === 'Biology').id, x = s.sacs.find(c => c.name === 'Unit 4 SAC 1');
-  const line = st => buildTree(st, T).kids.find(k => k.id === sub).kids.find(k => k.id === x.id).detail, renamed = M.edit(s, 'sac', x.id, { name: 'Evolution SAC' });
-  assert.doesNotMatch(line(s), /Unit/); assert.match(line(renamed), /^Unit 4, /); assert.doesNotMatch(line(M.showUnit(renamed, sub, 4)), /Unit/);
+const play = (s, ss, give) => { const seen = []; for (let k = 0; screenOf(ss).do !== 'done' && k < 60; k++) { const on = screenOf(ss); seen.push(on.do); const r = answer(ss, give(on)); assert.notEqual(r.session, ss); if (r.idea) s = M.edit(s, 'idea', r.idea.id, { back: r.idea.back }); ss = r.session; } return { s, ss, seen }; };
+const mark = had => on => on.do === 'check' ? { had } : { text: 'words' };
+test('ways: each one gives its own kind of session, and what it suggests follows the answers', () => {
+  let { s, topicId } = make(9, 2); const way = (st, h) => waysInto(st, topicId, T).find(w => w.how === h), best = st => waysInto(st, topicId, T).find(w => w.suggested).how;
+  assert.equal(best(s), 'learn'); assert.equal(way(s, 'revise').ready, false);
+  const go = (st, how, had = true) => play(st, begin(st, { topicId, how }, T), mark(had));
+  const a = go(s, 'learn'); assert.deepEqual(a.seen, ['learn', 'learn', 'recall', 'check', 'recall', 'check']); s = a.s; assert.equal(best(s), 'memorise');
+  assert.deepEqual(go(s, 'memorise').seen, ['recall', 'check', 'recall', 'check']);
+  assert.deepEqual(go(s, 'test', false).seen, ['recall', 'recall', 'check', 'check']);        // marked at the end, no second try
+  assert.deepEqual(Object.values(go(s, 'test').ss.results), [2, 2]);
+  const slipped = visit(s, topicId, 1, [2, 0]); assert.equal(best(slipped), 'revise'); assert.deepEqual(go(slipped, 'revise').seen, ['recall', 'check']);
+  const held = visit(s, topicId, 1, [2, 2]); assert.equal(best(held), 'test'); assert.equal(go(held, 'revise').seen.length, 4); assert.equal(go(held, 'learn').seen[0], 'learn');
+  assert.equal(visitsFrom(held, go(held, 'test').ss, T)[0].how, 'test');
 });
+test('ways: a test keeps what was said through a save, and a blank cannot be marked right', () => {
+  const { s, topicId } = make(9, 1); let ss = answer(begin(s, { topicId, how: 'test' }, T), { blank: true }).session;
+  ss = M.revive(JSON.stringify({ ...s, draft: ss })).draft; assert.equal(screenOf(ss).blank, true); ss = answer(ss, { had: true }).session; assert.deepEqual(Object.values(ss.results), [0]);
+});
+test('ways: an empty topic asks for its ideas whichever way is picked', () => { const { s, topicId } = make(9, 0); for (const w of waysInto(s, topicId, T)) assert.equal(w.ready, w.how === 'learn'); assert.equal(screenOf(begin(s, { topicId, how: 'learn' }, T)).do, 'ideas'); });

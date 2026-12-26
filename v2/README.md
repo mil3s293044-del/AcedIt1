@@ -6,7 +6,7 @@ The new app, built beside the live one. Nothing here is served to students, and 
     npm run test:v2
     npm run build:v2
 
-You open on your brain and zoom in: brain, subject, SAC, topic. Every level opens even when it is empty. The address holds where you are, so the browser's back button zooms out.
+You open on your brain and zoom in: brain, subject, unit, topic. A unit is a cell with its topics inside; a SAC is a labelled group within it, not a level. A topic then opens into four ways to study it (`src/core/ways.js`). Every level opens even when it is empty. The address holds where you are, so the browser's back button zooms out.
 
 | Where | What |
 |---|---|

@@ -1,7 +1,7 @@
 /* The table. One action per screen; the main button waits for an answer. */
 import { useEffect, useRef, useState } from 'react';
 import { CONFIG } from '../config.js';
-import { answer, begin, progress, screenOf, typed, visitsFrom } from '../core/session.js';
+import { answer, begin, progress, saidFor, screenOf, typed, visitsFrom } from '../core/session.js';
 import * as M from '../core/model.js';
 import { topicLight } from '../core/memory.js';
 
@@ -18,11 +18,11 @@ export function Study({ s, store, today, onLeave }) {
   const text = <textarea key={stepKey} aria-label="Your answer" value={ss.text} onChange={e => put(typed(ss, e.target.value))} />;
   let body;
   if (on.do === 'ideas') { const n = M.lines(ideas).length; body = <><p className="from">{topic.name}</p><h1 tabIndex={-1}>What do you need to know?</h1><p>One idea per line. A few is plenty to begin.</p><textarea aria-label="Ideas, one per line" value={ideas} onChange={e => setIdeas(e.target.value)} />
-    <button className="main" disabled={!n} onClick={() => { const r = M.addIdeas(s, topic.id, ideas).state; store.set({ ...r, draft: begin(r, { topicId: topic.id }, today) }); }}>{n > 1 ? `Study these ${n}` : 'Study this'}</button></>; }
-  else if (on.do === 'learn') body = <><p className="from">{topic.name}. Notes open for this one.</p><h1 tabIndex={-1}>{idea.name}</h1><p>Say it in your own words. This becomes your card.</p>{text}<button className="main" disabled={!ss.text.trim()} onClick={() => send({ text: ss.text })}>Make the card</button></>;
-  else if (on.do === 'recall') body = <><p className="from">{on.tries > 1 ? 'One more go.' : `${topic.name}.`} Notes closed.</p><h1 tabIndex={-1}>{idea.name}</h1>{text}<button className="main" disabled={!ss.text.trim()} onClick={() => send({ text: ss.text })}>Check it</button><button className="quiet" onClick={() => send({ blank: true })}>Nothing comes to mind</button></>;
+    <button className="main" disabled={!n} onClick={() => { const r = M.addIdeas(s, topic.id, ideas).state; store.set({ ...r, draft: begin(r, { topicId: topic.id, how: ss.how }, today) }); }}>{n > 1 ? `Study these ${n}` : 'Study this'}</button></>; }
+  else if (on.do === 'learn') body = <><p className="from">{topic.name}. Notes open for this one.</p><h1 tabIndex={-1}>{idea.name}</h1><p>Say it in your own words. This becomes your card.</p>{idea.back && <p className="say"><b>Your card so far</b>{idea.back}</p>}{text}<button className="main" disabled={!ss.text.trim()} onClick={() => send({ text: ss.text })}>Make the card</button></>;
+  else if (on.do === 'recall') body = <><p className="from">{on.tries > 1 ? 'One more go.' : `${topic.name}.`} Notes closed.{on.held && ' Marked at the end.'}</p><h1 tabIndex={-1}>{idea.name}</h1>{text}<button className="main" disabled={!ss.text.trim()} onClick={() => send({ text: ss.text })}>{on.held ? 'Next' : 'Check it'}</button><button className="quiet" onClick={() => send({ blank: true })}>Nothing comes to mind</button></>;
   else if (on.do === 'check') body = <><p className="from">{idea.back ? 'Is the idea there? The wording can be different.' : on.blank ? 'No card for this one yet.' : 'No card for this one yet. Check it against your notes.'}</p><h1 tabIndex={-1}>{idea.name}</h1>
-    {!on.blank && <p className="say yours"><b>You said</b>{ss.shown}</p>}{idea.back && <p className="say"><b>Your card</b>{idea.back}</p>}
+    {!on.blank && <p className="say yours"><b>You said</b>{saidFor(ss, on.ideaId)}</p>}{idea.back && <p className="say"><b>Your card</b>{idea.back}</p>}
     {on.blank ? <button className="main" onClick={() => send({ had: false })}>{on.tries > 1 ? 'Keep it for next time' : 'Bring it back in a minute'}</button> : <div className="two"><button className="other" onClick={() => send({ had: false })}>Not yet</button><button className="main" onClick={() => send({ had: true, keep: !idea.back })}>Got it</button></div>}</>;
   else { const r = Object.values(ss.results), got = r.filter(Boolean).length, before = ss.topicIds.reduce((n, t) => n + topicLight(s, t, today).held, 0); body = <><h1 tabIndex={-1}>{got ? `You recalled ${got} of ${r.length}` : 'These are the ones to come back to'}</h1><p>{got === r.length ? 'Every one of them is lit.' : got ? 'Those light up. The rest come first next time.' : 'They come first next time, with your cards ready.'}{before && got ? ' Each day you recall one again, it holds longer.' : ''}</p><button className="main" onClick={finish}>{got ? 'See it light up' : 'Back to your brain'}</button></>; }
   return <main className={`table ${CONFIG.studyOnTable ? '' : 'night'} ${closing ? 'closing' : ''}`}><div className="table-top"><button className="leave" onClick={leave} hidden={on.do === 'done'}>Save and leave</button><div className="bar" role="progressbar" aria-label="This session" aria-valuenow={p.done} aria-valuemin={0} aria-valuemax={p.of || 1}><i style={{ width: `${p.of ? p.done / p.of * 100 : 0}%` }} /></div></div>

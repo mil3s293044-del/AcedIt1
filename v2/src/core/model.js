@@ -5,7 +5,7 @@ export const VERSION = 1;
 export const blank = () => ({
   v: VERSION,
   me: { name: '', nights: null, mins: 25 },   // nights: weekdays, 0 = Sunday. null = not chosen, so any night
-  subjects: [],                               // { id, name, spot, unit|null }   spot = which of the seven places in the brain, unit = the one being looked at, null = all
+  subjects: [],                               // { id, name, spot }   spot = which of the seven places in the brain
   sacs: [],                                   // { id, subjectId, name, unit|null, date|null }
   topics: [],                                 // { id, subjectId, sacId|null, name, type, unit|null }   unit only counts while there is no SAC
   ideas: [],                                  // { id, topicId, name, back }   back = the student's own words
@@ -36,7 +36,7 @@ export const lines = text => {
 export function addSubject(s, name) {
   name = tidy(name); if (!name) return { state: s, id: null };
   const had = s.subjects.find(x => same(x.name, name)); if (had) return { state: s, id: had.id };
-  const taken = s.subjects.map(x => x.spot), it = { id: id(), name, spot: SPOT_ORDER.find(i => !taken.includes(i)) ?? SPOT_ORDER[s.subjects.length % SPOT_ORDER.length], unit: null };
+  const taken = s.subjects.map(x => x.spot), it = { id: id(), name, spot: SPOT_ORDER.find(i => !taken.includes(i)) ?? SPOT_ORDER[s.subjects.length % SPOT_ORDER.length] };
   return { state: { ...s, subjects: [...s.subjects, it] }, id: it.id };
 }
 export function addSac(s, subjectId, name, date = null, unit = unitIn(name)) {
@@ -81,8 +81,6 @@ export function remove(s, kind, itemId) {
   };
 }
 const dropDraft = (s, hit) => s.draft && hit(s.draft) ? null : s.draft;
-/* which unit a subject is showing; null shows all of it */
-export const showUnit = (s, subjectId, unit) => ({ ...s, subjects: s.subjects.map(x => x.id === subjectId ? { ...x, unit: aUnit(unit) } : x) });
 export const setMe = (s, patch) => ({ ...s, me: { ...s.me, ...patch } });
 
 export const subjectOf = (s, i) => s.subjects.find(x => x.id === i);
@@ -95,6 +93,9 @@ export const sacsIn = (s, subjectId, today) => {
   const key = x => !x.date ? '8' : x.date < today ? '9' + x.date : '1' + x.date;
   return s.sacs.filter(x => x.subjectId === subjectId).sort((a, b) => key(a).localeCompare(key(b)));
 };
+/* everything in one unit of a subject; 0 = no unit yet */
+export const inUnit = (s, list, subjectId, unit) => list.filter(x => x.subjectId === subjectId && (unitOf(s, x) || 0) === unit);
+export const unitName = u => u ? `Unit ${u}` : 'No unit yet';
 export const visitsOf = (s, topicId) => s.visits.filter(v => v.topicId === topicId).sort((a, b) => a.day.localeCompare(b.day));
 
 /* read back what was saved; anything unreadable is refused rather than guessed at */
@@ -105,5 +106,7 @@ export function revive(raw) {
   for (const k of ['subjects', 'sacs', 'topics', 'ideas', 'visits']) if (!Array.isArray(d[k])) throw new Error(`Saved data is missing ${k}`);
   // saved before units existed: a SAC that says its unit in its name gets it
   d.sacs = d.sacs.map(x => 'unit' in x ? x : { ...x, unit: unitIn(x.name) });
+  // saved while a subject could be filtered to one unit; every unit is on screen now
+  d.subjects = d.subjects.map(({ unit, ...x }) => x);
   return { ...b, ...d, me: { ...b.me, ...d.me } };
 }

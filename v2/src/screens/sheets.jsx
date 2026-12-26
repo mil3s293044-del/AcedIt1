@@ -4,7 +4,7 @@ import { SUBJECT_NAMES } from '../core/catalogue.js';
 import { say } from '../core/days.js';
 import * as M from '../core/model.js';
 import { otherPicks } from '../core/next.js';
-import { topicScope } from '../core/paths.js';
+import { topicScope, unitScope } from '../core/paths.js';
 import { Sheet } from './Sheet.jsx';
 import { DatePick } from './DatePick.jsx';
 
@@ -28,20 +28,30 @@ function UnitPick({ title, onPick, onClose }) {
 const UnitChips = ({ value, onPick }) => <div role="group" aria-label="Unit"><b>Unit</b><div className="row" style={{ marginTop: 8 }}>{M.UNITS.map(u => <button type="button" className="chip" key={u} aria-label={`Unit ${u}`} aria-pressed={value === u} onClick={() => onPick(value === u ? null : u)}>{u}</button>)}</div></div>;
 export function AddSac({ s, store, go, scope, today, onClose, openTopic }) {
   const [name, setName] = useState(''), [step, setStep] = useState(0), [picked, setPicked] = useState(null);
-  const known = M.unitIn(name) || M.subjectOf(s, scope.subjectId).unit;
-  const save = date => { const r = M.addSac(s, scope.subjectId, name, date, known || picked); store.set(r.state); onClose(); go({ subjectId: scope.subjectId, sacId: r.id }); };
+  const known = M.unitIn(name) || scope.unit;
+  const save = date => { const r = M.addSac(s, scope.subjectId, name, date, known || picked); store.set(r.state); onClose(); go(unitScope(r.state, M.sacOf(r.state, r.id))); };
   if (step === 1) return <UnitPick title={`Which unit is ${name.trim()} in?`} onClose={onClose} onPick={u => { setPicked(u); setStep(2); }} />;
   if (step) return <Sheet title={`When is ${name.trim()}?`} onClose={onClose}><DatePick today={today} value={null} onPick={save} /><button type="button" className="quiet" onClick={() => save(null)}>Not sure yet</button></Sheet>;
   return <Sheet title="What’s the next SAC?" onClose={onClose}><form className="sheet" style={{ padding: 0 }} onSubmit={e => { e.preventDefault(); if (name.trim()) setStep(known ? 2 : 1); }}>
     <input autoFocus aria-label="SAC name" placeholder="For example, Unit 3 SAC 1" maxLength={60} value={name} onChange={e => setName(e.target.value)} /><button className="main" disabled={!name.trim()}>Next</button></form>
     {openTopic && <button type="button" className="quiet" onClick={openTopic}>Just add a topic, no SAC</button>}</Sheet>;
 }
-export function AddTopic({ s, store, go, scope, onClose }) {
-  const [text, setText] = useState(''), [ask, setAsk] = useState(false), n = M.lines(text).length, sac = M.sacOf(s, scope.sacId), known = M.subjectOf(s, scope.subjectId).unit;
-  const save = unit => { const r = M.addTopics(s, scope.subjectId, scope.sacId, text, unit); store.set(r.state); onClose(); const here = M.topicsIn(r.state, scope.subjectId, scope.sacId); if (r.ids.length === 1 && here.length === 1) go(topicScope(M.topicOf(r.state, r.ids[0]))); };
+/* Inside a unit with SACs, the topics go on the one that most looks like it is waiting for them, and one tap changes that. */
+export function AddTopic({ s, store, go, scope, today, sacId: asked, openSac, onClose }) {
+  const sacs = asked ? [] : M.sacsIn(s, scope.subjectId, today).filter(x => scope.unit != null && (x.unit || 0) === scope.unit);
+  const [text, setText] = useState(''), [ask, setAsk] = useState(false), [sacId, setSac] = useState(() => asked || (sacs.find(x => !M.topicsIn(s, scope.subjectId, x.id).length) || sacs[0])?.id || null);
+  const n = M.lines(text).length, sac = M.sacOf(s, sacId);
+  const save = unit => {
+    const r = M.addTopics(s, scope.subjectId, sacId, text, unit); store.set(r.state); onClose(); if (!r.ids.length) return;
+    // the first topic in a unit opens itself; otherwise stay where the new ones can be seen arriving
+    const to = topicScope(r.state, M.topicOf(r.state, r.ids[0])), here = M.inUnit(r.state, r.state.topics, to.subjectId, to.unit);
+    if (here.length === 1) go(to); else if (scope.unit !== to.unit) go({ subjectId: to.subjectId, unit: to.unit });
+  };
   if (ask) return <UnitPick title={n > 1 ? 'Which unit are these in?' : `Which unit is ${M.lines(text)[0]} in?`} onClose={onClose} onPick={save} />;
-  return <Sheet title={sac ? `What’s on ${sac.name}?` : 'What’s the topic?'} onClose={onClose}><p>One per line. You can paste a list.</p><textarea autoFocus aria-label="Topics, one per line" placeholder={'Enzymes\nPhotosynthesis'} value={text} onChange={e => setText(e.target.value)} />
-    <button type="button" className="main" disabled={!n} onClick={() => sac || known ? save(known) : setAsk(true)}>{n > 1 ? `Add ${n} topics` : 'Add topic'}</button></Sheet>;
+  return <Sheet title={asked && sac ? `What’s on ${sac.name}?` : 'What’s the topic?'} onClose={onClose}><p>One per line. You can paste a list.</p><textarea autoFocus aria-label="Topics, one per line" placeholder={'Enzymes\nPhotosynthesis'} value={text} onChange={e => setText(e.target.value)} />
+    {!!sacs.length && <div role="group" aria-label="Which SAC"><b>On which SAC?</b><div className="row" style={{ marginTop: 8 }}>{[...sacs, { id: null, name: 'No SAC' }].map(x => <button type="button" className="chip" key={x.id} aria-pressed={sacId === x.id} onClick={() => setSac(x.id)}>{x.name}</button>)}</div></div>}
+    <button type="button" className="main" disabled={!n} onClick={() => sac || scope.unit != null ? save(scope.unit) : setAsk(true)}>{n > 1 ? `Add ${n} topics` : 'Add topic'}</button>
+    {openSac && <button type="button" className="quiet" onClick={openSac}>Add a SAC date</button>}</Sheet>;
 }
 export function AddIdea({ s, store, scope, onClose }) {
   const [text, setText] = useState(''), n = M.lines(text).length;
@@ -53,9 +63,9 @@ export function Pick({ s, today, study, onClose }) {
   return <Sheet title="Pick something else" onClose={onClose}><ul className="list">{top.map(row)}{rest.map(row)}</ul></Sheet>;
 }
 export function Everything({ s, scope, go, onClose, openItem }) {
-  const show = scope.subjectId && M.subjectOf(s, scope.subjectId).unit, seen = x => !show || M.unitOf(s, x) === show;
-  const items = scope.topicId ? M.ideasOf(s, scope.topicId).map(i => [i, () => openItem('idea', i.id)]) : scope.sacId ? M.topicsIn(s, scope.subjectId, scope.sacId).map(t => [t, () => go(topicScope(t))])
-    : scope.subjectId ? [...s.sacs.filter(x => x.subjectId === scope.subjectId && seen(x)).map(x => [x, () => go({ subjectId: x.subjectId, sacId: x.id })]), ...M.topicsIn(s, scope.subjectId, null).filter(seen).map(t => [t, () => go(topicScope(t))])] : s.subjects.map(x => [x, () => go({ subjectId: x.id })]);
+  const topic = x => [x, () => go(topicScope(s, x))], here = l => M.inUnit(s, l, scope.subjectId, scope.unit);
+  const items = scope.topicId ? M.ideasOf(s, scope.topicId).map(i => [i, () => openItem('idea', i.id)]) : scope.unit != null ? [...here(s.sacs).map(x => [x, () => openItem('sac', x.id)]), ...here(s.topics).map(topic)]
+    : scope.subjectId ? s.topics.filter(t => t.subjectId === scope.subjectId).map(topic) : s.subjects.map(x => [x, () => go({ subjectId: x.id })]);
   return <Sheet title="Everything in here" onClose={onClose}><ul className="list">{items.map(([x, f]) => <li key={x.id}><button type="button" onClick={() => { onClose(); f(); }}><b>{x.name}</b></button></li>)}</ul></Sheet>;
 }
 const WORD = { subject: 'subject', sac: 'SAC', topic: 'topic', idea: 'idea' };

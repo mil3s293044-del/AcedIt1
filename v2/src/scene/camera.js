@@ -10,7 +10,8 @@ export function between(a, b, e) {
 export function msFor(a, b) { const levels = Math.abs(Math.log(a.r / b.r)) / Math.log(4); return levels > 1.6 ? Math.min(MS.far, 560 + levels * 320) : b.r < a.r ? MS.in : MS.out; }
 const sm = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 /* 0 seen from outside, 1 when you are in it */
-export const openness = (cam, c, r) => sm(2.4, 1.25, cam.r / r) * sm(1.5, .7, Math.hypot(cam.c[0] - c[0], cam.c[1] - c[1]) / Math.max(cam.r, r));
+export const depth = (cam, r) => sm(2.4, 1.25, cam.r / r);
+export const openness = (cam, c, r) => depth(cam, r) * sm(1.5, .7, Math.hypot(cam.c[0] - c[0], cam.c[1] - c[1]) / Math.max(cam.r, r));
 
 /* Turns a place in the brain into a place on the screen. `mid` is the middle of the free part, `px` how many pixels one camera radius takes there.
    yaw and pitch are the small turn from dragging, plus a slow drift. */

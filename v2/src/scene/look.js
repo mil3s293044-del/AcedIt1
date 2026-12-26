@@ -26,7 +26,7 @@ function fibres(n) {
   // each one joins the nearest before it, so a line never crosses the whole screen
   for (let i = 1; i < ks.length; i++) {
     const b = ks[i], a = ks.slice(0, i).reduce((m, p) => Math.hypot(p[0] - b[0], p[1] - b[1]) < Math.hypot(m[0] - b[0], m[1] - b[1]) ? p : m), m = wob(.5);
-    for (let q = 0; q < (n.kind === 'sac' ? 3 : 2); q++) L.push([curve(a, V(V(a, V(b, a, -1), .33), V(m, wob(.3))), V(V(a, V(b, a, -1), .66), V(m, wob(.3))), b, 26), .009, min(i, 10)]);
+    for (let q = 0; q < (n.kind === 'unit' ? 3 : 2); q++) L.push([curve(a, V(V(a, V(b, a, -1), .33), V(m, wob(.3))), V(V(a, V(b, a, -1), .66), V(m, wob(.3))), b, 26), .009, min(i, 10)]);
   }
   for (let j = 0; j < 16; j++) { const s = ks[j % ks.length] || [0, 0, 0], a = g() * 2 * PI, R = 2.4 + g(), e = [cos(a) * R * 1.3, sin(a) * R, -.8 - g() * 1.5]; L.push([curve(s, V(s, wob(1.4)), V(e, wob(2)), e, 24), .007, 11]); }
   return L;
@@ -63,9 +63,9 @@ export function createLook(canvas, small) {
     (function go(it) {
       const n = it.node, a = it.alpha, s = max(...it.lit); if (a < .01) return;
       const q = view.at(it.c); if (n.kind !== 'brain' && (q.w <= 0 || q.x + it.r * q.k * 3 < 0 || q.x - it.r * q.k * 3 > w || q.y + it.r * q.k * 3 < 0 || q.y - it.r * q.k * 3 > h)) return;
-      if (ribs.has(n.key)) rib.push([it, it.shell * (n.kind === 'topic' ? 1 : n.kind === 'sac' ? .25 + .75 * it.open : it.open)]);
+      if (ribs.has(n.key)) rib.push([it, it.shell * (n.kind === 'topic' ? 1 : it.open)]);
       if (n.kind === 'topic') { ball.push(it); dot(it.c, it.r * (.85 + .1 * sin(t * 1.3 + seedOf(n.key) % 7)), tint(it.lit), a * (.1 + .55 * s) * (it.hot ? 1.6 : 1)); if (n.next && !moving && it.open < .5) dot(it.c, it.r * (.55 + .04 * sin(t * 2.2)), PALE, -a * .7 * (1 - it.open)); }
-      if (n.kind === 'sac') glass.push([it, it.shell * (1 - .35 * it.open)]);
+      if (n.kind === 'unit') glass.push([it, it.shell * (1 - .35 * it.open)]);
       if (n.kind === 'idea') { dot(it.c, it.r * (.9 + 1.6 * s) * (1 + .06 * sin(t * 1.7 + seedOf(n.key) % 7)), tint(it.lit), a * (.35 + .9 * s)); if (s < .05) dot(it.c, it.r * .55, [.6, .85, .75], -a * .55); }
       it.kids.forEach(go);
     })(root);
@@ -79,7 +79,7 @@ export function createLook(canvas, small) {
     { const u = use(PS); gl.enable(gl.CULL_FACE); gl.bindVertexArray(SM.a); gl.depthMask(true); gl.uniform1f(u.uGl, 0);
       for (const it of ball.sort(back)) { gl.uniform4f(u.uK, ...tint(it.lit, it.hot ? 1.25 : 1), max(...it.lit)); gl.uniform1f(u.uA, it.alpha); gl.uniform4f(u.uM, ...it.c, it.r * mix(.27, .2, it.open)); gl.drawElements(gl.TRIANGLES, SM.n, gl.UNSIGNED_INT, 0); }
       gl.depthMask(false); gl.bindVertexArray(SO.a); gl.uniform1f(u.uGl, 1);
-      for (const [it, a] of glass.sort((x, y) => back(x[0], y[0]))) { gl.uniform4f(u.uK, ...tint(it.lit, it.hot ? 2 : it.node.next ? 1.7 : it.node.past ? .8 : 1.35), 0); gl.uniform1f(u.uA, a); gl.uniform4f(u.uM, ...it.c, it.r); gl.drawElements(gl.TRIANGLES, SO.n, gl.UNSIGNED_INT, 0); } }
+      for (const [it, a] of glass.sort((x, y) => back(x[0], y[0]))) { gl.uniform4f(u.uK, ...tint(it.lit, it.hot ? 2 : it.node.next ? 1.7 : it.node.kids.length ? 1.35 : .7), 0); gl.uniform1f(u.uA, a); gl.uniform4f(u.uM, ...it.c, it.wide); gl.drawElements(gl.TRIANGLES, SO.n, gl.UNSIGNED_INT, 0); } }
     gl.disable(gl.CULL_FACE);
     // dust that streams past while the camera goes in or out
     const z = log(cam.r) / log(4); for (const [x, y, d, ph, s] of dust) { const f = ((ph - z) % 1 + 1) % 1, k = pow(4, f) * .62; dot([cam.c[0] + x * k * cam.r, cam.c[1] + y * k * cam.r, cam.c[2] + d * k * cam.r], cam.r * (.008 + .016 * s) * k, [.5, .85, .7], sin(f * PI) * .55 * (.35 + .65 * inside + (moving ? .3 : 0))); }

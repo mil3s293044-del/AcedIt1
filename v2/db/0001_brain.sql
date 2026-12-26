@@ -14,7 +14,6 @@ create table v2_subjects (
   id uuid primary key default gen_random_uuid(),
   student uuid not null default auth.uid() references v2_students on delete cascade,
   name text not null check (length(trim(name)) between 1 and 80),
-  unit smallint check (unit between 1 and 4), -- which unit is being looked at, null = all
   spot smallint not null check (spot between 0 and 6), -- which part of the brain it lives in; it never shifts
   created_at timestamptz not null default now(),
   unique (id, student)
@@ -59,6 +58,7 @@ create table v2_visits (
   topic_id uuid not null,
   sac_id uuid,
   mode text not null,
+  how text check (how in ('learn', 'memorise', 'revise', 'test')), -- the way in the student took
   day date not null, -- the student's own day, not the server's
   mins smallint not null check (mins between 1 and 60),
   results jsonb not null check (jsonb_typeof(results) = 'object'), -- { idea id: 0 not yet, 1 with help, 2 recalled }
