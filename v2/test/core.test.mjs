@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 /* node --test. The rules a student would notice if they broke. */
 import { waysInto } from '../src/core/ways.js';
 import { buildTree } from '../src/scene/tree.js';
@@ -6,7 +7,8 @@ import assert from 'node:assert/strict';
 import * as M from '../src/core/model.js';
 import { addDays, daysBetween, monthWeeks, say } from '../src/core/days.js';
 import { ideaLight, topicLight } from '../src/core/memory.js';
-import { answer, begin, screenOf, visitsFrom } from '../src/core/session.js';
+import { STEPS, answer, begin, progress, screenOf, visitsFrom } from '../src/core/session.js';
+import { FLOWS } from '../src/core/flows.js';
 import { nextStep, otherPicks, pick } from '../src/core/next.js';
 import { pathTo, placeOf, scopeFrom, settle, topicScope, unitScope, up } from '../src/core/paths.js';
 import { createStore } from '../src/store/store.js';
@@ -223,3 +225,10 @@ test('ways: a test keeps what was said through a save, and a blank cannot be mar
   ss = M.revive(JSON.stringify({ ...s, draft: ss })).draft; assert.equal(screenOf(ss).blank, true); ss = answer(ss, { had: true }).session; assert.deepEqual(Object.values(ss.results), [0]);
 });
 test('ways: an empty topic asks for its ideas whichever way is picked', () => { const { s, topicId } = make(9, 0); for (const w of waysInto(s, topicId, T)) assert.equal(w.ready, w.how === 'learn'); assert.equal(screenOf(begin(s, { topicId, how: 'learn' }, T)).do, 'ideas'); });
+
+test('flows: every step a way can hold has an answer and a screen, and an unknown saved step is passed over', () => {
+  const src = readFileSync(new URL('../src/screens/Study.jsx', import.meta.url), 'utf8').split('SCREENS = {')[1].split('\n};')[0];
+  for (const how of ['learn', 'memorise', 'revise', 'test', 'topic', 'mock', 'look']) for (const x of FLOWS[how]([{ id: 'a' }, { id: 'b', back: 'x' }])) { assert.ok(STEPS[x.do], x.do); assert.match(src, new RegExp(`\\n  ${x.do}: `)); }
+  const { s, topicId } = make(9, 1); let ss = begin(s, { topicId, how: 'memorise' }, T); ss = { ...ss, queue: [{ do: 'gone' }, ...ss.queue] };
+  assert.equal(screenOf(ss).do, 'recall'); ss = answer(ss, { text: 'x' }).session; assert.equal(screenOf(ss).do, 'check'); ss = answer(ss, { had: true }).session; assert.equal(screenOf(ss).do, 'done'); assert.equal(progress(ss).done, 2);
+});
