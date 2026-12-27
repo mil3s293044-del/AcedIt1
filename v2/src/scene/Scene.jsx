@@ -101,8 +101,22 @@ export function Scene({ tree, focus, insets, covered, onOpen, onOut, onMore, onA
     {at.node.kind === 'unit' && at.node.groups.map((g, i) => g.id && <div key={g.key} className={`chamber ${g.past ? 'past' : ''}`} data-group={i} data-in={at.node.key} style={{ opacity: 0 }}><button type="button" disabled={gone} aria-hidden={gone || undefined} onClick={() => onSac(g.id)}><b>{g.name}</b><small>{g.when}</small></button></div>)}
     {at.node.moreAt && !gone && <button type="button" className="node more" data-key={`more:${at.node.key}`} data-in={at.node.key} style={{ '--w': '110px', opacity: 0 }} onClick={onMore}><span className="node-text"><b>{at.node.hidden ? `${at.node.hidden} more` : 'See all'}</b></span></button>}
   </>;
+  // A tap that lands beside a neuron or on one of its arms means that neuron. Only clear space steps back out.
+  const tapSpace = e => {
+    const at = here?.node, wall = wrap.current.getBoundingClientRect(), x = e.clientX - wall.left, y = e.clientY - wall.top;
+    if (at?.kind === 'unit' || at?.kind === 'topic') {
+      const spots = [...wrap.current.querySelectorAll('.node:not([disabled])')].map(el => { const m = new DOMMatrix(getComputedStyle(el).transform); return { el, x: m.e, y: m.f, r: el.offsetWidth / 2 }; });
+      const near = spots.map(s => ({ ...s, d: Math.hypot(s.x - x, s.y - y) })).sort((p, q) => p.d - q.d)[0];
+      if (near && near.d < Math.max(44, Math.min(80, near.r * 1.8))) { near.el.click(); return; }
+      if (at.kind === 'topic') {
+        const cx = (size.w - insets.right) / 2, cy = insets.top + (size.h - insets.top - insets.bottom) / 2;
+        if (Math.hypot(x - cx, y - cy) < Math.max(80, ...spots.map(s => Math.hypot(s.x - cx, s.y - cy)))) return;
+      }
+    }
+    onOut?.();
+  };
   const prevAt = leaving && leaving !== here?.node.key ? world?.aim.get(leaving) : null;
-  return <div className={`scene ${tree.kids.length > 4 && box?.px < 190 ? 'tight' : ''}`} ref={wrap} onClick={e => { if (live.current.dragged) { live.current.dragged = false; return; } if (e.target === wrap.current || e.target === canvas.current) onOut?.(); }}>
+  return <div className={`scene ${tree.kids.length > 4 && box?.px < 190 ? 'tight' : ''}`} ref={wrap} onClick={e => { if (live.current.dragged) { live.current.dragged = false; return; } if ((e.target === wrap.current || e.target === canvas.current) && !wrap.current.dataset.moving) tapSpace(e); }}>
     <canvas ref={canvas} aria-hidden="true" />{names(prevAt, true)}{names(here, false)}
   </div>;
 }
