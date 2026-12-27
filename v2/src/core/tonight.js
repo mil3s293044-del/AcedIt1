@@ -55,7 +55,8 @@ function fixed(s, noMock = []) {
     const free = m => ns.filter(d => !at[d] || room[d] >= m);
     const l = free(LOOK).pop() ?? ns[ns.length - 1]; if (l == null) continue;
     look[x.id] = l; put(l, { day: l, test: x.id, name: T.length > 1 ? 'Every topic' : T[0].name, flow: 'Last look', mins: LOOK, why: 'look' });
-    const before = free(TEST_MIN).filter(d => d < l).pop();
+    // a night the student picked for a topic is theirs: the practice test takes an earlier one
+    const before = free(TEST_MIN).filter(d => d < l && !s.topics.some(t => t.pin === d)).pop();
     if (T.length > 1 && !x.mockDone && !noMock.includes(x.id) && before != null && (ns.filter(d => d <= l).length >= 4 || T.every(t => t.seen)))   // every topic met: it still happens as the SAC gets close
       put(before, { day: before, test: x.id, name: 'Every topic, mixed', flow: 'Test it', mins: TEST_MIN, why: 'mock' });
   }
@@ -107,6 +108,13 @@ function plan(s, skip) {
   for (const t of s.topics) want[t.id] = full[t.id] = Math.max(FULL + (dated(t) ? 0 : 1), t.seen + (t.missed || t.pin != null ? 1 : 0));
   const strength = t => (t.seen ? 2 : 0) + (t.of ? t.right / t.of : 0) - (t.shaky ? 1 : 0) - (t.missed ? 1 : 0);
   let r = layOut(s, want, horizon, fix, true), guard = 0;
+  // a picked night with no room (the last look's night, or later) is let go, so it can't push other topics out
+  const stuck = r.short.filter(t => t.pin != null).map(t => t.id);
+  if (stuck.length) for (const m of [...s.tests.map(x => [x.id]), s.tests.map(x => x.id)]) {   // a practice test gives way first
+    const no = [...(skip || []), ...m];
+    if (m.some(id => !(skip || []).includes(id)) && !layOut(s, want, horizon, fixed(s, no), true).short.some(t => t.pin != null)) return plan(s, no);
+  }
+  if (stuck.length) return plan({ ...s, topics: s.topics.map(t => stuck.includes(t.id) ? { ...t, pin: null } : t) }, skip);
   while (r.short.length && guard++ < 400) {
     const day = Math.max(...r.short.map(t => s.tests.find(x => x.id === t.test).day));
     const pool = s.topics.filter(t => t.taught !== false && want[t.id] > t.seen + (t.pin != null ? 1 : 0) && (s.tests.find(x => x.id === t.test).day ?? 999) <= day);
