@@ -102,11 +102,14 @@ export function answer(s, ss, a = {}) {
   return { session: on(ss, a) || ss };
 }
 export const progress = ss => ss.bar;
+/* what the student studied with. One tool each way for now; names as in the flow plan's tools.js. Kept with every visit
+   from day one, because whether a tool works can only be asked later about sessions that said which it was */
+const TOOL = { learn: 'Own words', memorise: 'Question cards', revise: 'Blurt it', test: 'Test it' };
 /* one visit per topic touched, on the day it finished. Works half way through too: it holds what was answered. */
 export function visitsFrom(s, ss, today) {
-  const mins = Math.max(1, Math.min(60, Math.round((Date.now() - ss.startedAt) / 6e4))), res = modes.results(ss.run);
+  const mins = Math.max(1, Math.min(60, Math.round((Date.now() - ss.startedAt) / 6e4))), res = modes.results(ss.run), stopped = modes.screenOf(ss.run).do !== 'done';
   return ss.topicIds.map(topicId => {
-    const results = Object.fromEntries(ideasOf(s, topicId).filter(i => i.id in res).map(i => [i.id, res[i.id]]));
-    return { id: crypto.randomUUID(), topicId, sacId: ss.sacId, mode: ss.mode, how: ss.how, ...(ss.early && { early: true }), day: today, mins, results };
+    const results = Object.fromEntries(ideasOf(s, topicId).filter(i => i.id in res).map(i => [i.id, res[i.id]])), swap = ss.swap.filter(i => i in results);
+    return { id: crypto.randomUUID(), topicId, sacId: ss.sacId, mode: ss.mode, how: ss.how, tool: TOOL[ss.how], ...(ss.early && { early: true }), ...(stopped && { stopped: true }), ...(swap.length && { swap }), day: today, mins, results };
   }).filter(v => topicOf(s, v.topicId) && Object.keys(v.results).length);
 }

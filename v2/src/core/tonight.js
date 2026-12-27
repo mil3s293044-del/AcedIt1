@@ -18,7 +18,11 @@ const FULL = 3;                                                 // a first visit
 const OPEN_GAPS = [2, 4, 6, 14];                                // waits when there is no SAC date
 const RETRY = 1;                                                // a topic that slipped comes back next study night
 
-const len = t => (t.seen ? BACK : FIRST)[t.type];
+/* fresh (optional) = ideas not met yet. A first visit takes three, a return takes up to two more
+   at 5 minutes each, only one when nights are short */
+const FIRST_IDEAS = 3, MORE_IDEAS = 2, IDEA_MIN = 5;
+const takes = t => Math.min(t.fresh || 0, !t.seen ? FIRST_IDEAS : t.night && BACK[t.type] + MORE_IDEAS * IDEA_MIN > t.night ? 1 : MORE_IDEAS);
+const len = t => (t.seen ? BACK : FIRST)[t.type] + (t.seen ? IDEA_MIN * takes(t) : 0);
 const weekday = (d, today) => (((today + d) % 7) + 7) % 7;
 const isNight = (d, s) => (s.nights.includes(weekday(d, s.today)) || (s.extra || []).includes(d)) && !(s.off || []).includes(d);
 function nightsBetween(a, b, s) { let n = 0; for (let d = a; d < b; d++) if (isNight(d, s)) n++; return n; }
@@ -29,11 +33,12 @@ function flowFor(t) {
   if (t.type === 'write') return !t.seen ? 'Gather, then write' : 'Write one paragraph';
   if (!t.seen || t.slipped) return 'Learn it, then recall it';
   if (t.type === 'facts') return 'Quick recall';
-  return ['', 'Blurt it', 'Teach it'][t.seen] || 'Recall it';
+  return t.seen % 2 ? 'Quick recall' : 'Blurt it';              // first return is question cards, the second a blank page
 }
 
 /* the day a topic is due back: share the days left evenly, never more than 14 */
 function dueDay(t, want, end) {
+  if (t.pin != null) return t.pin;                              // the student picked this date
   if (!t.seen) return 0;
   if (t.missed) return t.last + RETRY;
   if (end == null) return t.last + OPEN_GAPS[Math.min(t.seen, 4) - 1];
@@ -51,7 +56,7 @@ function fixed(s, noMock = []) {
     const l = free(LOOK).pop() ?? ns[ns.length - 1]; if (l == null) continue;
     look[x.id] = l; put(l, { day: l, test: x.id, name: T.length > 1 ? 'Every topic' : T[0].name, flow: 'Last look', mins: LOOK, why: 'look' });
     const before = free(TEST_MIN).filter(d => d < l).pop();
-    if (T.length > 1 && !x.mockDone && !noMock.includes(x.id) && before != null && ns.filter(d => d <= l).length >= 4)
+    if (T.length > 1 && !x.mockDone && !noMock.includes(x.id) && before != null && (ns.filter(d => d <= l).length >= 4 || T.every(t => t.seen)))   // every topic met: it still happens as the SAC gets close
       put(before, { day: before, test: x.id, name: 'Every topic, mixed', flow: 'Test it', mins: TEST_MIN, why: 'mock' });
   }
   return { at, look };
@@ -59,7 +64,7 @@ function fixed(s, noMock = []) {
 
 /* lay out every night with a given number of visits per topic */
 function layOut(s, want, horizon, fix, full) {
-  const tests = Object.fromEntries(s.tests.map(x => [x.id, x])), T = s.topics.map(t => ({ ...t })), out = [];
+  const tests = Object.fromEntries(s.tests.map(x => [x.id, x])), T = s.topics.map(t => ({ ...t, night: s.mins })), out = [];
   const end = t => tests[t.test].day == null ? null : fix.look[t.test];
   const load = (x, d) => { if (x.day == null) return 0; const n = nightsBetween(d, fix.look[x.id] ?? 0, s); let m = 0;
     for (const t of T) if (t.test === x.id && t.taught !== false) for (let k = t.seen; k < want[t.id]; k++) m += (k ? BACK : FIRST)[t.type];
@@ -68,19 +73,21 @@ function layOut(s, want, horizon, fix, full) {
     if (!isNight(d, s)) continue;
     const cards = [...(fix.at[d] || [])], done = new Set(); let room = s.mins - cards.reduce((n, c) => n + c.mins, 0), fresh = 0;
     while (cards.length < 2) {
-      const c = T.filter(t => t.taught !== false && !done.has(t.id) && t.seen < want[t.id] && (!t.seen || d > t.last))
+      const c = T.filter(t => t.taught !== false && !done.has(t.id) && t.seen < want[t.id] && (!t.seen || d > t.last) && (t.pin == null || d >= t.pin))
         .filter(t => end(t) === null || (end(t) != null && d < end(t)))
         .map(t => ({ t, x: tests[t.test], due: dueDay(t, want[t.id], end(t)), load: load(tests[t.test], d) }))
         // when nights are short a topic may come back a little early, but never before two days
         .filter(o => !o.t.seen || d >= o.due || (!full && d - o.t.last >= 2))
         .sort((a, b) => rank(b, d) - rank(a, d) || (a.x.day ?? 999) - (b.x.day ?? 999) || a.due - b.due || (b.t.shaky ? 1 : 0) - (a.t.shaky ? 1 : 0) || a.t.order - b.t.order);
-      const o = c.find(o => len(o.t) <= room && !(cards.length && !o.t.seen && fresh)) || (cards.length ? null : c[0]);
+      const o = (!cards.length && c[0] && c[0].t.pin != null && c[0]) || c.find(o => len(o.t) <= room && !(cards.length && !o.t.seen && fresh)) || (cards.length ? null : c[0]);
       if (!o) break;
       const t = o.t;
       cards.push({ day: d, test: t.test, topic: t.id, name: t.name, flow: flowFor(t), visit: t.seen + 1, of: want[t.id], mins: len(t),
-        why: t.missed ? 'missed' : t.seen ? 'due' : o.load >= .9 && s.tests.length > 1 ? 'tight' : t.shaky ? 'shaky' : 'new' });
+        ...(t.fresh != null ? { fresh: takes(t) } : {}),
+        why: t.pin != null ? 'picked' : t.missed ? 'missed' : t.seen ? 'due' : o.load >= .9 && s.tests.length > 1 ? 'tight' : t.shaky ? 'shaky' : 'new' });
       room -= len(t); done.add(t.id); if (!t.seen) fresh++;
-      t.seen++; t.last = d; t.missed = false; t.slipped = false;
+      if (t.fresh) t.fresh -= takes(t);
+      t.pin = null; t.seen++; t.last = d; t.missed = false; t.slipped = false;
     }
     if (cards.length) out.push({ day: d, cards });
   }
@@ -88,7 +95,7 @@ function layOut(s, want, horizon, fix, full) {
 }
 /* order for tonight: slipped, then the SAC with the least room, then what is due back, then new */
 function rank(o, d) {
-  return (o.t.missed ? 1000 : 0) + (o.t.seen && d < o.due ? -500 : 0) + Math.round(Math.min(o.load, 2) * 5) * 20 + (o.t.seen && d >= o.due ? 30 : 0) - (o.x.day == null ? 50 : 0);
+  return (o.t.pin != null ? 2000 : 0) + (o.t.missed ? 1000 : 0) + (o.t.seen && d < o.due ? -500 : 0) + Math.round(Math.min(o.load, 2) * 5) * 20 + (o.t.seen && d >= o.due ? 30 : 0) - (o.x.day == null ? 50 : 0);
 }
 
 /* when there isn't room for everything, visits come off the topics you know best first */
@@ -97,12 +104,12 @@ function plan(s, skip) {
   const horizon = Math.max(28, ...s.tests.map(x => x.day || 0));
   const want = {}, full = {}, dated = t => s.tests.find(x => x.id === t.test).day != null;
   const fix = fixed(s, skip);
-  for (const t of s.topics) want[t.id] = full[t.id] = Math.max(FULL + (dated(t) ? 0 : 1), t.seen + (t.missed ? 1 : 0));
+  for (const t of s.topics) want[t.id] = full[t.id] = Math.max(FULL + (dated(t) ? 0 : 1), t.seen + (t.missed || t.pin != null ? 1 : 0));
   const strength = t => (t.seen ? 2 : 0) + (t.of ? t.right / t.of : 0) - (t.shaky ? 1 : 0) - (t.missed ? 1 : 0);
   let r = layOut(s, want, horizon, fix, true), guard = 0;
   while (r.short.length && guard++ < 400) {
     const day = Math.max(...r.short.map(t => s.tests.find(x => x.id === t.test).day));
-    const pool = s.topics.filter(t => t.taught !== false && want[t.id] > t.seen && (s.tests.find(x => x.id === t.test).day ?? 999) <= day);
+    const pool = s.topics.filter(t => t.taught !== false && want[t.id] > t.seen + (t.pin != null ? 1 : 0) && (s.tests.find(x => x.id === t.test).day ?? 999) <= day);
     if (!pool.length) break;
     pool.sort((a, b) => want[b.id] - want[a.id] || strength(b) - strength(a) || b.order - a.order);
     want[pool[0].id]--; r = layOut(s, want, horizon, fix, false);
@@ -144,6 +151,7 @@ function reason(c, s) {
   switch (c.why) {
     case 'look': return c.name !== 'Every topic' ? `${sac}, so tonight is one last go at it.` : `${sac}, so tonight is one question on every topic.`;
     case 'mock': return `${sac} and you've met every topic, so tonight you mix them.`;
+    case 'picked': return 'You picked this night for it.';
     case 'missed': return last ? `One part slipped ${last}. A quick second go is the best use of tonight.` : 'One part slipped last time, so it comes straight back.';
     case 'due': return last ? `You last did this ${last}. Recalling it now helps it stay.` : `It's been long enough to test what stayed.`;
     case 'tight': return `${sac}, and it has the least room in your week.`;

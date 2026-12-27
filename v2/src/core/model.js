@@ -10,7 +10,7 @@ export const blank = () => ({
   topics: [],                                 // { id, subjectId, sacId|null, name, type, unit|null }   unit only counts while there is no SAC
   ideas: [],                                  // { id, topicId, name, back }   back = the student's own words. A ready-made one can also have
                                               //   ask, why, points: [what a full answer says], eg, fresh: [{ q, points }]   see asks.js
-  visits: [],                                 // { id, topicId, sacId|null, mode, how, day, mins, early?, results: { ideaId: 0|1|2 } }
+  visits: [],                                 // { id, topicId, sacId|null, mode, how, tool, day, mins, early?, stopped? (left half way), swap?: [ideas asked a new way], results: { ideaId: 0|1|2 } }
   draft: null,                                // a session left half way, exactly where it stopped
 });
 

@@ -97,9 +97,11 @@ const results = s => ({ ...s.res });
 function suggest(t) {
   const I = t.ideas; if (!I.length) return 'add';
   const met = I.filter(i => i.met);
-  if (met.some(i => i.slipped)) return 'memorise';
+  const slipped = met.filter(i => i.slipped).length;
+  if (slipped > 1 && slipped * 2 >= met.length) return 'learn';   // half or more slipped: teach it again
+  if (slipped) return 'memorise';
   if (met.length === I.length && t.testNight) return 'test';
-  if (met.some(i => i.due)) return t.type !== 'facts' && met.length === I.length && t.visits % 2 === 1 ? 'revise' : 'memorise';
+  if (met.some(i => i.due)) return t.type !== 'facts' && met.length === I.length && t.visits % 2 === 0 ? 'revise' : 'memorise';
   return met.length < I.length ? 'learn' : null;
 }
 /* after the starter check: only ideas they got right count as met. marks = s.start's values for one topic.

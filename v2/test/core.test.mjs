@@ -129,6 +129,16 @@ test('a half-finished session comes back exactly where it stopped', () => {
   const { s, topicId } = make(); let ss = answer(s, begin(s, { topicId }, T), { text: 'a' }).session; ss = { ...ss, text: 'half a sen' };
   const back = M.revive(JSON.stringify({ ...s, draft: ss })); assert.deepEqual(back.draft, ss); const n = nextStep(back, T); assert.equal(n.cta, 'Carry on'); assert.equal(n.topicId, topicId);
 });
+test('a visit says what was studied with, and whether it was left half way', () => {
+  const { s: s0, topicId } = make(9, 2), s = visit(cards(s0), topicId, 9, [2, 2]), all = begin(s, { topicId, how: 'memorise' }, T);
+  const done = visitsFrom(s, play(s, all).ss, T)[0]; assert.equal(done.tool, 'Question cards'); assert.ok(!done.stopped);
+  let ss = answer(s, all, { text: 'a' }).session; ss = answer(s, { ...ss, ticks: [0] }, { ok: true }).session;
+  const half = visitsFrom(s, ss, T)[0]; assert.equal(Object.keys(half.results).length, 1); assert.equal(half.stopped, true);
+});
+test('the practice test still comes up when the SAC is close', () => {
+  let { s, sacId, topicIds } = make(3, 0, 'A\nB'); for (const t of topicIds) for (const ago of [6, 3, 1]) s = visit(M.addIdeas(s, t, 'one\ntwo').state, t, ago, [2, 2]);
+  const ways = [0, 1, 2].map(n => pick(s, addDays(T, n))?.card).filter(c => c?.test === sacId).map(c => c.why); assert.ok(ways.includes('mock'), ways.join());
+});
 test('a topic with nothing in it opens by asking for ideas', () => { const { s, topicId } = make(9, 0); assert.equal(screenOf(s, begin(s, { topicId }, T)).do, 'ideas'); });
 test('a practice test mixes the topics', () => {
   let { s, sacId, topicIds } = make(3, 0, 'A\nB'); for (const t of topicIds) s = visit(M.addIdeas(s, t, 'one\ntwo\nthree').state, t, 5, [2, 2, 2]);

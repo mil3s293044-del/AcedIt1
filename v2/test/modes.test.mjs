@@ -29,6 +29,6 @@ a=go(a,right);eq(M.results(a).fast,1,'gap found after the page is not first go')
 eq(M.startWay(['knew it','knew it']),'revise','start');eq(M.startWay(['knew it']),'learn','start1');eq(M.startWay(['knew it','right, not sure']),'memorise','start2');eq(M.startWay(['knew it','close']),'learn','start3');
 a=go(M.begin('start',E.slice(0,3)),{...right,sure:true},ok,{...no,sure:true},ok,right,ok);eq([a.start,a.learnFirst,M.results(a)],[{enz:'knew it',fast:'not yet',heat:'right, not sure'},['fast'],{enz:1,fast:0,heat:1}],'starter');
 a=go(M.begin('test',E.slice(0,1),{ideaState:{enz:1}}),ok,no,ok,ok,ok,right,ok);eq([a.askNew,M.results(a)],[['enz'],{enz:1}],'mended');
-eq(M.suggest({type:'ideas',visits:1,ideas:[{met:1,due:1}]}),'revise','s1');eq(M.suggest({type:'facts',visits:1,ideas:[{met:1,due:1},{}]}),'memorise','s2');eq(M.suggest({type:'ideas',visits:3,ideas:[{met:1}]}),null,'s3');eq(M.suggest({type:'ideas',visits:1,ideas:[{met:1,slipped:1}],testNight:true}),'memorise','s4');
+eq(M.suggest({type:'ideas',visits:2,ideas:[{met:1,due:1}]}),'revise','s1');eq(M.suggest({type:'ideas',visits:1,ideas:[{met:1,due:1}]}),'memorise','s1b');eq(M.suggest({type:'ideas',visits:1,ideas:[{met:1,slipped:1},{met:1,slipped:1},{met:1}]}),'learn','s5');eq(M.suggest({type:'facts',visits:1,ideas:[{met:1,due:1},{}]}),'memorise','s2');eq(M.suggest({type:'ideas',visits:3,ideas:[{met:1}]}),null,'s3');eq(M.suggest({type:'ideas',visits:1,ideas:[{met:1,slipped:1}],testNight:true}),'memorise','s4');
 assert.deepEqual(bad, {});
 });

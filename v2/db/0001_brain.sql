@@ -66,6 +66,9 @@ create table v2_visits (
   mode text not null,
   how text check (how in ('learn', 'memorise', 'revise', 'test')), -- the way in the student took
   early boolean not null default false, -- gone over before it was due: a right answer here changes no dates
+  tool text, -- what they studied with, such as 'Question cards'
+  stopped boolean not null default false, -- left half way
+  swap jsonb not null default '[]' check (jsonb_typeof(swap) = 'array'), -- idea ids asked a new way, so not a plain question card
   day date not null, -- the student's own day, not the server's
   mins smallint not null check (mins between 1 and 60),
   results jsonb not null check (jsonb_typeof(results) = 'object'), -- { idea id: 0 not yet, 1 with help, 2 recalled }
