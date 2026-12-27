@@ -7,8 +7,7 @@ import assert from 'node:assert/strict';
 import * as M from '../src/core/model.js';
 import { addDays, daysBetween, monthWeeks, say } from '../src/core/days.js';
 import { ideaLight, topicLight } from '../src/core/memory.js';
-import { STEPS, answer, begin, progress, screenOf, visitsFrom } from '../src/core/session.js';
-import { FLOWS } from '../src/core/flows.js';
+import { answer, begin, progress, questionOf, screenOf, visitsFrom } from '../src/core/session.js';
 import { nextStep, otherPicks, pick } from '../src/core/next.js';
 import { pathTo, placeOf, scopeFrom, settle, topicScope, unitScope, up } from '../src/core/paths.js';
 import { createStore } from '../src/store/store.js';
@@ -56,30 +55,84 @@ test('light comes only from recall: green once, gold on a later day, dimmer when
   assert.equal(topicLight(s, topicId, T).light, 0);
 });
 
-test('one session: learn, recall, compare, and a miss comes round once', () => {
-  let { s, topicId } = make(); let ss = begin(s, { topicId }, T); const seen = [];
-  const go = a => { const r = answer(ss, a); assert.notEqual(r.session, ss, 'the answer was taken'); ss = r.session; if (r.idea) s = M.edit(s, 'idea', r.idea.id, { back: r.idea.back }); seen.push(screenOf(ss).do); };
-  assert.equal(answer(ss, { text: '  ' }).session, ss, 'nothing typed is not an answer');
-  go({ text: 'mine one' }); go({ text: 'mine two' }); assert.deepEqual(s.ideas.map(i => i.back), ['mine one', 'mine two']);
-  assert.equal(answer(ss, { had: true }).session, ss, 'recall cannot be skipped');
-  go({ text: 'try' }); go({ had: true }); go({ blank: true }); go({ had: true }); // "got it" on a blank is not believed
-  go({ text: 'second' }); go({ had: true });
-  assert.deepEqual(seen, ['learn', 'recall', 'check', 'recall', 'check', 'recall', 'check', 'done']);
-  const v = visitsFrom(s, ss, T); assert.equal(v.length, 1); assert.deepEqual(Object.values(v[0].results), [2, 1]);
+/* plays a whole session the way a student would: says something at every question, then marks it. had(on) = 'all' | 'some' | 'none' | 'blank' */
+const play = (s, ss, had = () => 'all') => {
+  const seen = [];
+  for (let k = 0; screenOf(s, ss).do !== 'done'; k++) {
+    assert.ok(k < 120, 'it ends'); const on = screenOf(s, ss), h = had(on), was = progress(ss); seen.push(on.do); let a;
+    if (on.do === 'mark') { const n = questionOf(s, ss, on).points.length; assert.ok(n); ss = { ...ss, ticks: Array.from({ length: h === 'all' ? n : h === 'some' ? 1 : 0 }, (_, i) => i) }; a = { ok: true }; }
+    else if (on.do === 'sort') { ss = { ...ss, ticks: h === 'all' ? Object.fromEntries(on.ideas.map(i => [i, 'right'])) : h === 'some' ? { [on.ideas[0]]: 'right', ...(on.ideas[1] && { [on.ideas[1]]: 'open' }) } : {} }; a = { ok: true }; }
+    else if (['marked', 'answer', 'see', 'map', 'ready', 'score', 'handin'].includes(on.do)) a = { ok: true };
+    else a = h === 'blank' && on.do !== 'make' ? { blank: true } : { text: 'words', sure: true };
+    if (!['map', 'ready', 'score', 'handin', 'sort', 'all'].includes(on.do)) assert.ok(questionOf(s, ss, on)?.text, on.do);
+    const r = answer(s, ss, a); assert.notEqual(r.session, ss, `${on.do} took the answer`); if (r.idea) s = M.edit(s, 'idea', r.idea.id, { back: r.idea.back });
+    ss = M.revive(JSON.stringify({ ...s, draft: r.session })).draft; assert.deepEqual(ss, r.session, 'saved after every step'); assert.ok(progress(ss) >= was, 'progress never goes backwards');
+  }
+  return { s, ss, seen, marks: Object.values(visitsFrom(s, ss, T)[0]?.results || {}) };
+};
+const cards = s => ({ ...s, ideas: s.ideas.map(i => ({ ...i, back: `card for ${i.name}` })) });
+
+test('Learn it: guess, see it, explain it, use it. An idea with only a name gets its card made on the way', () => {
+  const { s, topicId } = make(9, 1), r = play(s, begin(s, { topicId }, T));
+  assert.deepEqual(r.seen, ['guess', 'make', 'explain', 'mark', 'use', 'mark']); assert.equal(r.s.ideas[0].back, 'words'); assert.deepEqual(r.marks, [2]);
+  const c = cards(s); assert.deepEqual(play(c, begin(c, { topicId, how: 'learn' }, T), on => on.of === 'guess' ? 'none' : 'all').seen, ['guess', 'mark', 'see', 'explain', 'mark', 'use', 'mark']);
 });
-test('two misses are kept for next time, not asked a third time', () => {
-  const { s, topicId } = make(9, 1); let ss = begin({ ...s, ideas: [{ ...s.ideas[0], back: 'x' }] }, { topicId }, T);
-  for (const a of [{ blank: true }, { had: false }, { blank: true }, { had: false }]) ss = answer(ss, a).session;
-  assert.equal(screenOf(ss).do, 'done'); assert.equal(Object.values(ss.results)[0], 0);
+test('a step cannot be passed without doing it, and a blank is never marked right', () => {
+  const { s, topicId } = make(9, 1), c = cards(s); let ss = begin(c, { topicId, how: 'memorise' }, T); if (ss.turned) ss = begin(visit(c, topicId, 1, [2]), { topicId, how: 'memorise' }, T);
+  for (const a of [{}, { text: '  ' }, { ok: true }, { got: 'right' }]) assert.equal(answer(c, ss, a).session, ss);
+  const b = answer(c, ss, { blank: true }).session; assert.equal(screenOf(c, b).do, 'answer');
+  const v = visit(c, topicId, 1, [2]), all = play(v, begin(v, { topicId, how: 'memorise' }, T), () => 'blank'); assert.deepEqual(all.marks, [0]);
+});
+test('Memorise it: a miss comes round once more, and help is worth less than getting it first go', () => {
+  const { s, topicId } = make(9, 2), v = visit(cards(s), topicId, 1, [2, 2]); let n = 0;
+  const r = play(v, begin(v, { topicId, how: 'memorise' }, T), on => on.do === 'mark' && !n++ ? 'none' : 'all'); assert.deepEqual([...r.marks].sort(), [1, 2]);
+  assert.deepEqual(play(v, begin(v, { topicId, how: 'memorise' }, T)).seen, ['recall', 'mark', 'recall', 'mark']);
+});
+test('Revise it: the whole page first, then only what was left out', () => {
+  const { s, topicId } = make(9, 3), v = visit(cards(s), topicId, 1, [2, 2, 2]), go = h => play(v, begin(v, { topicId, how: 'revise' }, T), h).seen;
+  assert.deepEqual(go(() => 'all').slice(0, 3), ['all', 'sort', 'map']); assert.ok(!go(() => 'all').includes('recall')); assert.equal(go(on => on.do === 'sort' ? 'some' : 'all').filter(x => x === 'recall').length, 2);
+});
+test('Test it: nothing is marked until the end, and only the misses are gone over', () => {
+  const { s, topicId } = make(9, 2), v = visit(cards(s), topicId, 1, [2, 2]), r = play(v, begin(v, { topicId, how: 'test' }, T));
+  assert.deepEqual(r.seen, ['ready', 'question', 'question', 'handin', 'mark', 'mark', 'score']); assert.deepEqual(r.marks, [2, 2]); assert.equal(visitsFrom(v, r.ss, T)[0].how, 'test');
+  let n = 0; const miss = play(v, begin(v, { topicId, how: 'test' }, T), on => on.do === 'mark' && !n++ ? 'none' : 'all'); assert.deepEqual(miss.seen.slice(6), ['score', 'marked', 'mend', 'mark']); assert.deepEqual([...miss.marks].sort(), [1, 2]);
+  assert.deepEqual(play(v, begin(v, { topicId, how: 'test' }, T), on => on.do === 'question' ? 'blank' : 'all').seen.slice(0, 5), ['ready', 'question', 'question', 'handin', 'score']);
+  let ss = begin(v, { topicId, how: 'test' }, T); for (const a of [{ ok: true }, { text: 'first', sure: true }, { text: 'second' }]) ss = answer(v, ss, a).session; const id = ss.run.queue.find(x => x.do === 'question').idea;
+  ss = answer(v, ss, { back: id }).session; assert.equal(screenOf(v, ss).ideaId, id); assert.equal(ss.text, 'first', 'what was written is still there');
+});
+test('3,000 sessions on made-up topics: every way ends, whatever is answered, and leaving part way keeps the answers', () => {
+  let seed = 5; const R = n => { seed = Math.imul(seed ^ seed >>> 15, 2246822519) + 1 | 0; return (seed >>> 0) % n; };
+  for (let k = 0; k < 3000; k++) {
+    let { s, topicId } = R(4) ? make(9, 1 + R(5)) : (() => { const x = sample(T); return { s: x, topicId: x.topics[R(3)].id }; })(); if (R(2)) s = cards(s);
+    for (const ago of [9, 3, 1]) if (R(2)) s = visit(s, topicId, ago, [R(3), R(3), R(3), R(3), R(3)], R(3) ? {} : { how: 'test' });
+    const how = [undefined, 'learn', 'memorise', 'revise', 'test'][R(5)], r = play(s, begin(s, { topicId, how }, T), () => ['all', 'some', 'none', 'blank'][R(4)]);
+    assert.ok(r.marks.length && r.marks.every(m => [0, 1, 2].includes(m)));
+  }
+});
+test('work from before the four ways had their own steps is kept: its answers count, and the session starts again', () => {
+  const { s, topicId } = make(9, 2), [a] = s.ideas, old = { topicIds: [topicId], sacId: null, mode: 'topic', startedDay: T, queue: [{ do: 'recall', ideaId: a.id }], at: 1, text: '', shown: null, results: { [a.id]: 2 }, said: {} };
+  const b = M.revive(JSON.stringify({ ...s, draft: old })); assert.equal(b.draft, null); assert.deepEqual(b.visits[0].results, { [a.id]: 2 }); assert.equal(topicLight(b, topicId, T).held, 1);
+});
+test('going over something before it is due changes no dates, but a miss still counts', () => {
+  const { s, topicId } = make(9, 1), id = s.ideas[0].id, v = visit(cards(s), topicId, 0, [2], { mins: 25, day: T }), dueOn = x => ideaLight(id, x.visits, T).dueOn; let ss = begin(v, { topicId, how: 'memorise' }, T); assert.ok(ss.early);
+  const good = { ...v, visits: [...v.visits, ...visitsFrom(v, play(v, ss).ss, T)] }; assert.equal(dueOn(good), dueOn(v));
+  const bad = { ...v, visits: [...v.visits, ...visitsFrom(v, play(v, ss, () => 'none').ss, T)] }; assert.equal(dueOn(bad), addDays(T, 1)); assert.ok(begin(bad, { topicId, how: 'memorise' }, addDays(T, 1)).early === false);
+});
+test('a missed question comes back asked a different way', () => {
+  const s = sample(T), t = s.topics.find(x => x.name === 'Enzymes').id, q = st => { let ss = begin(st, { topicId: t, how: 'test' }, T); ss = answer(st, ss, { ok: true }).session; return questionOf(st, ss, screenOf(st, ss)).text; }, i = s.ideas.find(x => x.topicId === t).id;
+  const again = { ...s, visits: [...s.visits, { ...visitsFrom(s, play(s, begin(s, { topicId: t, how: 'test' }, T), () => 'none').ss, T)[0] }] }; assert.notEqual(q(again), q(s)); assert.ok(begin(again, { topicId: t, how: 'memorise' }, T).swap.includes(i));
+});
+test('rewriting a ready-made card drops its marking points, so it is marked against the new words', () => {
+  const s = sample(T), i = s.ideas.find(x => x.points); assert.deepEqual(M.edit(s, 'idea', i.id, { back: 'mine' }).ideas.find(x => x.id === i.id).points, []); assert.deepEqual(M.edit(s, 'idea', i.id, { name: 'x' }).ideas.find(x => x.id === i.id).points, i.points);
 });
 test('a half-finished session comes back exactly where it stopped', () => {
-  const { s, topicId } = make(); let ss = answer(begin(s, { topicId }, T), { text: 'a' }).session; ss = { ...ss, text: 'half a sen' };
+  const { s, topicId } = make(); let ss = answer(s, begin(s, { topicId }, T), { text: 'a' }).session; ss = { ...ss, text: 'half a sen' };
   const back = M.revive(JSON.stringify({ ...s, draft: ss })); assert.deepEqual(back.draft, ss); const n = nextStep(back, T); assert.equal(n.cta, 'Carry on'); assert.equal(n.topicId, topicId);
 });
-test('a topic with nothing in it opens by asking for ideas', () => { const { s, topicId } = make(9, 0); assert.equal(screenOf(begin(s, { topicId }, T)).do, 'ideas'); });
+test('a topic with nothing in it opens by asking for ideas', () => { const { s, topicId } = make(9, 0); assert.equal(screenOf(s, begin(s, { topicId }, T)).do, 'ideas'); });
 test('a practice test mixes the topics', () => {
-  let { s, sacId, topicIds } = make(3, 0, 'A\nB'); for (const t of topicIds) s = M.addIdeas(s, t, 'one\ntwo\nthree').state;
-  const q = begin(s, { sacId, mode: 'mock' }, T).queue.map(x => s.ideas.find(i => i.id === x.ideaId).topicId); assert.deepEqual(q, [topicIds[0], topicIds[1], topicIds[0], topicIds[1]]);
+  let { s, sacId, topicIds } = make(3, 0, 'A\nB'); for (const t of topicIds) s = visit(M.addIdeas(s, t, 'one\ntwo\nthree').state, t, 5, [2, 2, 2]);
+  const q = begin(s, { sacId, mode: 'mock' }, T).run.queue.filter(x => x.do === 'question').map(x => s.ideas.find(i => i.id === x.idea).topicId); assert.deepEqual(q, [topicIds[0], topicIds[1], topicIds[0], topicIds[1]]);
 });
 
 test('Start always has something to do, from the very first screen', () => {
@@ -111,7 +164,7 @@ test('2,000 made-up students: Start never breaks and always points at something 
       for (const c of [null, ...s.sacs.filter(x => x.subjectId === r.id).map(x => x.id)]) for (let t = R(4); t--;) { const q = M.addTopics(s, r.id, c, `T${t}`, R(5)); s = q.state; if (R(3)) { s = M.addIdeas(s, q.ids[0], 'a\nb').state; for (const ago of [20, 9, 4, 1, 0]) if (!R(3)) s = visit(s, q.ids[0], ago, [R(3), R(3)], R(9) || !c ? {} : { mode: R(2) ? 'mock' : 'look', sacId: c }); } } }
     const scopes = [{}, ...s.subjects.map(x => ({ subjectId: x.id })), ...s.subjects.flatMap(x => [0, 1, 2, 3, 4].map(unit => ({ subjectId: x.id, unit }))), ...s.topics.map(t => topicScope(s, t))];
     for (const sc of scopes) { const n = nextStep(s, T, sc), m = `student ${k} ${JSON.stringify(sc)} ${JSON.stringify(n)}`; assert.ok(n.title && n.why && n.cta, m); assert.doesNotMatch(`${n.title}${n.why}${n.cta}`, /undefined|NaN|null|Don't|Fix it|\bMove\b|Embarrassing|No excuses/, m);
-      const st = n.go.study; if (st?.topicId) assert.ok(M.topicOf(s, st.topicId), m); if (st?.sacId) assert.ok(begin(s, st, T).queue.length, m); if (sc.unit != null && st) assert.equal(placeOf(s, st).unit, sc.unit, m); }
+      const st = n.go.study; if (st?.topicId) assert.ok(M.topicOf(s, st.topicId), m); if (st?.sacId) assert.ok(begin(s, st, T).run.queue.length, m); if (sc.unit != null && st) assert.equal(placeOf(s, st).unit, sc.unit, m); }
   }
 });
 
@@ -206,29 +259,14 @@ test('units: work saved before they existed still opens', () => {
   const s = sample(T), old = { ...s, sacs: s.sacs.map(({ unit, ...x }) => x), topics: s.topics.map(({ unit, ...x }) => x), subjects: s.subjects.map(x => ({ ...x, unit: 3 })) }; // and from when a subject could be filtered to one unit
   const back = M.revive(JSON.stringify(old)); assert.equal(back.sacs.find(x => x.name === 'Unit 4 SAC 1').unit, 4); assert.equal(back.sacs.find(x => x.name === 'Fuels SAC').unit, null); assert.ok(back.subjects.every(x => !('unit' in x))); buildTree(back, T);
 });
-const play = (s, ss, give) => { const seen = []; for (let k = 0; screenOf(ss).do !== 'done' && k < 60; k++) { const on = screenOf(ss); seen.push(on.do); const r = answer(ss, give(on)); assert.notEqual(r.session, ss); if (r.idea) s = M.edit(s, 'idea', r.idea.id, { back: r.idea.back }); ss = r.session; } return { s, ss, seen }; };
-const mark = had => on => on.do === 'check' ? { had } : { text: 'words' };
-test('ways: each one gives its own kind of session, and what it suggests follows the answers', () => {
-  let { s, topicId } = make(9, 2); const way = (st, h) => waysInto(st, topicId, T).find(w => w.how === h), best = st => waysInto(st, topicId, T).find(w => w.suggested).how;
-  assert.equal(best(s), 'learn'); assert.equal(way(s, 'revise').ready, false);
-  const go = (st, how, had = true) => play(st, begin(st, { topicId, how }, T), mark(had));
-  const a = go(s, 'learn'); assert.deepEqual(a.seen, ['learn', 'learn', 'recall', 'check', 'recall', 'check']); s = a.s; assert.equal(best(s), 'memorise');
-  assert.deepEqual(go(s, 'memorise').seen, ['recall', 'check', 'recall', 'check']);
-  assert.deepEqual(go(s, 'test', false).seen, ['recall', 'recall', 'check', 'check']);        // marked at the end, no second try
-  assert.deepEqual(Object.values(go(s, 'test').ss.results), [2, 2]);
-  const slipped = visit(s, topicId, 1, [2, 0]); assert.equal(best(slipped), 'revise'); assert.deepEqual(go(slipped, 'revise').seen, ['recall', 'check']);
-  const held = visit(s, topicId, 1, [2, 2]); assert.equal(best(held), 'test'); assert.equal(go(held, 'revise').seen.length, 4); assert.equal(go(held, 'learn').seen[0], 'learn');
-  assert.equal(visitsFrom(held, go(held, 'test').ss, T)[0].how, 'test');
+test('ways: all four are always open, and what is suggested follows the answers', () => {
+  let { s, topicId } = make(9, 2); const best = st => waysInto(st, topicId, T).filter(w => w.suggested).map(w => w.how).join();
+  assert.equal(best(s), 'learn'); assert.equal(waysInto(s, topicId, T).length, 4); assert.equal(best(visit(s, topicId, 1, [2, 0])), 'memorise');
+  const held = visit(s, topicId, 0, [2, 2], { mins: 25 }); assert.equal(best(held), '', 'nothing due, nothing suggested'); assert.match(nextStep(held, T, topicScope(held, M.topicOf(held, topicId))).why, /due again/);
+  for (const how of ['memorise', 'revise', 'test']) { const ss = begin(s, { topicId, how }, T); assert.ok(ss.turned && ss.how === 'learn', 'nothing met yet: learned first'); }
 });
-test('ways: a test keeps what was said through a save, and a blank cannot be marked right', () => {
-  const { s, topicId } = make(9, 1); let ss = answer(begin(s, { topicId, how: 'test' }, T), { blank: true }).session;
-  ss = M.revive(JSON.stringify({ ...s, draft: ss })).draft; assert.equal(screenOf(ss).blank, true); ss = answer(ss, { had: true }).session; assert.deepEqual(Object.values(ss.results), [0]);
-});
-test('ways: an empty topic asks for its ideas whichever way is picked', () => { const { s, topicId } = make(9, 0); for (const w of waysInto(s, topicId, T)) assert.equal(w.ready, w.how === 'learn'); assert.equal(screenOf(begin(s, { topicId, how: 'learn' }, T)).do, 'ideas'); });
-
-test('flows: every step a way can hold has an answer and a screen, and an unknown saved step is passed over', () => {
+test('ways: an empty topic asks for its ideas whichever way is picked', () => { const { s, topicId } = make(9, 0); for (const w of waysInto(s, topicId, T)) assert.equal(screenOf(s, begin(s, { topicId, how: w.how }, T)).do, 'ideas'); });
+test('every step has a screen', () => {
   const src = readFileSync(new URL('../src/screens/Study.jsx', import.meta.url), 'utf8').split('SCREENS = {')[1].split('\n};')[0];
-  for (const how of ['learn', 'memorise', 'revise', 'test', 'topic', 'mock', 'look']) for (const x of FLOWS[how]([{ id: 'a' }, { id: 'b', back: 'x' }])) { assert.ok(STEPS[x.do], x.do); assert.match(src, new RegExp(`\\n  ${x.do}: `)); }
-  const { s, topicId } = make(9, 1); let ss = begin(s, { topicId, how: 'memorise' }, T); ss = { ...ss, queue: [{ do: 'gone' }, ...ss.queue] };
-  assert.equal(screenOf(ss).do, 'recall'); ss = answer(ss, { text: 'x' }).session; assert.equal(screenOf(ss).do, 'check'); ss = answer(ss, { had: true }).session; assert.equal(screenOf(ss).do, 'done'); assert.equal(progress(ss).done, 2);
+  for (const k of ['ideas', 'guess', 'see', 'make', 'explain', 'use', 'mark', 'marked', 'mend', 'recall', 'answer', 'all', 'sort', 'map', 'link', 'ready', 'question', 'handin', 'score', 'done']) assert.match(src, new RegExp(`\\n  ${k}: `), k);
 });

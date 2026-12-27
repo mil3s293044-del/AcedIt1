@@ -7,8 +7,6 @@ export const CONFIG = {
   // Links shown beside the student's picture. The brain is the only menu until something is added here,
   // for example { label: 'Compete', to: '/compete' } once Compete is built.
   extraLinks: [],
-  // Ideas in one session, so a night stays short.
-  ideasPerSession: 5,
   // How long a finished topic is watched lighting up before the way back out, in ms. Any tap stays there instead.
   watchLight: 1900,
 };

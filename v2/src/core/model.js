@@ -8,8 +8,9 @@ export const blank = () => ({
   subjects: [],                               // { id, name, spot }   spot = which of the seven places in the brain
   sacs: [],                                   // { id, subjectId, name, unit|null, date|null }
   topics: [],                                 // { id, subjectId, sacId|null, name, type, unit|null }   unit only counts while there is no SAC
-  ideas: [],                                  // { id, topicId, name, back }   back = the student's own words
-  visits: [],                                 // { id, topicId, sacId|null, mode, day, mins, results: { ideaId: 0|1|2 } }
+  ideas: [],                                  // { id, topicId, name, back }   back = the student's own words. A ready-made one can also have
+                                              //   ask, why, points: [what a full answer says], eg, fresh: [{ q, points }]   see asks.js
+  visits: [],                                 // { id, topicId, sacId|null, mode, how, day, mins, early?, results: { ideaId: 0|1|2 } }
   draft: null,                                // a session left half way, exactly where it stopped
 });
 
@@ -65,7 +66,9 @@ export function edit(s, kind, itemId, patch) {
   if ('unit' in p) p.unit = aUnit(p.unit);
   // taken off its SAC, a topic stays in the unit it was in
   if (kind === 'topic' && p.sacId === null && !p.unit && topicOf(s, itemId)?.sacId) p.unit = unitOf(s, topicOf(s, itemId));
-  return { ...s, [LIST[kind]]: s[LIST[kind]].map(x => x.id === itemId ? { ...x, ...p } : x) };
+  // marking points belong to the card they came with; a card the student rewrites is marked against itself
+  const own = kind === 'idea' && 'back' in p && p.back !== s.ideas.find(i => i.id === itemId)?.back;
+  return { ...s, [LIST[kind]]: s[LIST[kind]].map(x => x.id === itemId ? { ...x, ...p, ...(own && x.points && { points: [] }) } : x) };
 }
 /* Removing something takes what is inside it too. The one exception: topics outlive their SAC, because the exam still wants them. */
 export function remove(s, kind, itemId) {
@@ -77,7 +80,7 @@ export function remove(s, kind, itemId) {
     subjects: kind === 'subject' ? s.subjects.filter(x => x.id !== itemId) : s.subjects,
     sacs: kind === 'subject' ? s.sacs.filter(x => x.subjectId !== itemId) : s.sacs,
     topics: s.topics.filter(t => !topics.has(t.id)), ideas: s.ideas.filter(i => !ideas.has(i.id)), visits: s.visits.filter(v => !topics.has(v.topicId)),
-    draft: dropDraft(s, d => d.topicIds.some(t => topics.has(t)) || d.queue.some(q => ideas.has(q.ideaId))),
+    draft: dropDraft(s, d => d.topicIds.some(t => topics.has(t)) || Object.keys(d.run?.ideas || {}).some(i => ideas.has(i))),
   };
 }
 const dropDraft = (s, hit) => s.draft && hit(s.draft) ? null : s.draft;
@@ -108,5 +111,14 @@ export function revive(raw) {
   d.sacs = d.sacs.map(x => 'unit' in x ? x : { ...x, unit: unitIn(x.name) });
   // saved while a subject could be filtered to one unit; every unit is on screen now
   d.subjects = d.subjects.map(({ unit, ...x }) => x);
+  // a session left half way before the four ways had their own steps: what was answered is kept, the rest starts again
+  if (d.draft && !d.draft.run && !d.draft.needsIdeas) {
+    const done = Object.entries(d.draft.results || {}), on = d.draft.startedDay;
+    for (const topicId of on && done.length ? d.draft.topicIds : []) {
+      const results = Object.fromEntries(done.filter(([i]) => d.ideas.some(x => x.id === i && x.topicId === topicId)));
+      if (Object.keys(results).length) d.visits = [...d.visits, { id: id(), topicId, sacId: d.draft.sacId || null, mode: d.draft.mode, day: on, mins: 5, results }];
+    }
+    d.draft = null;
+  }
   return { ...b, ...d, me: { ...b.me, ...d.me } };
 }

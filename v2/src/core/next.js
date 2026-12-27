@@ -19,7 +19,7 @@ export function forRules(s, today, within = () => true) {
   const known = new Set(tests.map(t => t.id));
   for (const t of s.topics) {
     if (!within(t) || looked.has(t.sacId)) continue;
-    const v = visitsOf(s, t.id), last = v.at(-1), r = last ? Object.values(last.results) : [];
+    const v = visitsOf(s, t.id).filter(x => !x.early || Object.values(x.results).some(r => r < 2)), last = v.at(-1), r = last ? Object.values(last.results) : [];
     const over = t.sacId && !known.has(t.sacId);              // its SAC has been: keep what was learned, leave the rest
     if (over && !v.length) continue;
     topics.push({ id: t.id, test: over || !t.sacId ? loose(t.subjectId) : t.sacId, name: t.name, type: t.type, taught: true,
@@ -57,10 +57,10 @@ export function nextStep(s, today, scope = {}) {
   if (!s.subjects.length) return { kind: 'setup', title: 'Your brain is ready', why: 'Add a subject and its part of the brain opens up.', cta: 'Add your first subject', go: { open: 'add-subject' } };
 
   if (topicId) {
-    const t = topicOf(s, topicId), m = topicLight(s, topicId, today), left = m.total - m.held - m.fadingCount;
+    const t = topicOf(s, topicId), m = topicLight(s, topicId, today), left = m.total - m.held - m.fadingCount, p = pick(s, today), mine = !p?.doneTonight && p?.card.topic === topicId;
     if (!m.total) return { kind: 'setup', title: 'Nothing in here yet', why: `Put in the ideas you need to know for ${t.name}, then study them straight away.`, cta: 'Study', go: { study: { topicId } }, topicId };
     const bits = [m.held && `${m.held} you can recall`, m.fadingCount && `${m.fadingCount} fading`, left && `${left} still dark`].filter(Boolean);
-    return { kind: 'study', title: bits.join(', '), why: m.fadingCount ? 'Recall the fading ones and they brighten again.' : left ? 'The dark ones come first.' : 'All of it is lit. Going over it again on a later day is what makes it stay.', cta: 'Study', go: { study: { topicId } }, topicId };
+    return { kind: 'study', title: bits.join(', '), why: m.fadingCount ? 'Recall the fading ones and they brighten again.' : left ? 'The dark ones come first.' : mine ? why(p.card, p.rules, s) : `All of it is lit. It’s due again ${m.dueOn > today ? say(m.dueOn) : 'today'}.`, cta: 'Study', go: { study: { topicId } }, topicId };
   }
   const here = s.topics.filter(inScope(s, scope));
   if (!here.length) {

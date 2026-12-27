@@ -6,7 +6,7 @@ import * as M from '../core/model.js';
 import { nextStep } from '../core/next.js';
 import { pathTo, placeOf, scopeFrom, settle, topicScope, up } from '../core/paths.js';
 import { begin, visitsFrom } from '../core/session.js';
-import { waysInto } from '../core/ways.js';
+import { suggested, waysInto } from '../core/ways.js';
 import { sample } from '../store/sample.js';
 import { buildTree, keyOf } from '../scene/tree.js';
 import { Scene } from '../scene/Scene.jsx';
@@ -37,11 +37,11 @@ export function Home({ s, problem, undo, store, today }) {
   const land = useRef(null);
   const study = asked => {
     // a topic picked without saying how opens the way it suggests, the same one its own button shows
-    const target = asked?.topicId && !asked.how ? { ...asked, how: waysInto(s, asked.topicId, today).find(w => w.suggested).how } : asked;
+    const target = asked?.topicId && !asked.how ? { ...asked, how: suggested(s, asked.topicId, today) || 'memorise' } : asked;
     const to = target ? placeOf(s, target) : dScope;
     if (target && !CONFIG.startOpensStudy && pathTo(to) !== path) return go(to);
     if (target) store.set(st => { // answers already given in another half-finished session are kept, not dropped
-      const visits = st.draft && st.draft.at ? [...st.visits, ...visitsFrom(st, st.draft, today)] : st.visits, base = { ...st, visits }; return { ...base, draft: begin(base, target, today) }; });
+      const visits = st.draft?.run ? [...st.visits, ...visitsFrom(st, st.draft, today)] : st.visits, base = { ...st, visits }; return { ...base, draft: begin(base, target, today) }; });
     land.current = () => { setFlight(null); setSkip(false); nav('/study', { state: { from: loc.pathname } }); };
     if (keyOf(to) === keyOf(scope)) land.current(); else setFlight(to);
   };
@@ -67,7 +67,7 @@ export function Home({ s, problem, undo, store, today }) {
     <Scene tree={tree} focus={keyOf(flight || scope)} insets={ins} onSac={id => setSheet({ kind: 'details', of: 'sac', id })} covered={studying && !flight} skip={skip} onOpen={open} onOut={at === 'brain' ? undefined : out} onMore={() => setSheet({ kind: 'all' })} onArrive={() => { if (flight) land.current?.(); }} />
     {!studying && <><header className="top">{back ? <button type="button" className="back" onClick={out}><Icon d={LEFT} />{back}</button> : <>{CONFIG.extraLinks.map(l => <Link className="toplink" key={l.to} to={l.to}>{l.label}</Link>)}<button type="button" className="pic" aria-label="You and your settings" onClick={() => setSheet({ kind: 'me' })}>{s.me.name.trim()[0]?.toUpperCase() || <Icon d="M12 12a4 4 0 100-8 4 4 0 000 8zM4.5 20a7.5 7.5 0 0115 0" />}</button></>}</header>
       {it ? <div className="title rise" key={path} ref={title}>{it.id ? <button type="button" onClick={() => setSheet({ kind: 'details', of: at, id: it.id })}><h1>{it.name}</h1><Icon d={PENCIL} /><span className="sr">Change</span></button> : <h1>{it.name}</h1>}{under && <p>{under}</p>}</div> : <h1 className="sr">Your brain</h1>}
-      <div className="dock" ref={dock}><div className="dock-in rise" key={`${path}${step.title}`}><h2>{step.title}</h2><p>{step.why}</p>{ways ? <Ways ways={ways} lead={lead} onResume={() => act(step.go)} onPick={how => study({ topicId: scope.topicId, how })} /> : <button type="button" className="main" onClick={() => act(step.go)}>{step.cta}</button>}{step.quiet && <button type="button" className="quiet" onClick={() => act(step.quiet.go)}>{step.quiet.label}</button>}</div></div>
+      <div className="dock" ref={dock}><div className="dock-in rise" key={`${path}${step.title}`}><h2>{step.title}</h2><p>{step.why}</p>{ways ? <Ways ways={ways} lead={lead} resume={!!step.go.resume} onResume={() => act(step.go)} onPick={how => study({ topicId: scope.topicId, how })} /> : <button type="button" className="main" onClick={() => act(step.go)}>{step.cta}</button>}{step.quiet && <button type="button" className="quiet" onClick={() => act(step.quiet.go)}>{step.quiet.label}</button>}</div></div>
       {!!showRing && <button type="button" className={`ring ${at === 'brain' ? '' : 'in'}`} onClick={() => setSheet({ kind: ADD[0], ring: true })}><i />{ADD[1]}</button>}</>}
     {flight && <button type="button" className="sky" aria-label="Skip ahead" onClick={() => setSkip(true)} />}
     {studying && s.draft && <Study s={s} store={store} today={today} onLeave={(ss, done) => { finish.current = done; const to = placeOf(s, { sacId: ss.sacId, topicId: ss.topicIds[0] }); // done: land on the topic so its ideas light up in front of them, then follow that light back to where they started
@@ -79,8 +79,9 @@ export function Home({ s, problem, undo, store, today }) {
     {undo && <div className="toast" role="status"><span>{undo.label}</span><button type="button" onClick={() => store.undo()}>Undo</button></div>}
   </div>;
 }
-/* The ways into a topic: the suggested one is the big button, the others sit under it. */
-function Ways({ ways, lead, onResume, onPick }) {
-  return <><button type="button" className="main way" onClick={() => lead ? onPick(lead.how) : onResume()}>{lead ? <>{lead.name}<small>{lead.about}</small></> : 'Carry on'}</button>
-    <div className="ways" role="group" aria-label="Other ways to study this">{ways.filter(w => w !== lead).map(w => <button type="button" key={w.how} disabled={!w.ready} title={w.about} onClick={() => onPick(w.how)}>{w.name}</button>)}</div></>;
+/* The ways into a topic: the suggested one is the big button, the others sit under it.
+   With nothing due there is no suggestion, so all four sit there evenly. */
+function Ways({ ways, lead, resume, onResume, onPick }) {
+  return <>{(lead || resume) && <button type="button" className="main way" onClick={() => lead ? onPick(lead.how) : onResume()}>{lead ? <>{lead.name}<small>{lead.about}</small></> : 'Carry on'}</button>}
+    <div className="ways" role="group" aria-label="Other ways to study this">{ways.filter(w => w !== lead).map(w => <button type="button" key={w.how} title={w.about} onClick={() => onPick(w.how)}>{w.name}</button>)}</div></>;
 }

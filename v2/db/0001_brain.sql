@@ -49,6 +49,12 @@ create table v2_ideas (
   topic_id uuid not null,
   name text not null check (length(trim(name)) between 1 and 400),
   back text not null default '' check (length(back) <= 5000), -- the student's own words
+  -- a ready-made idea can also bring its own questions (src/core/asks.js); a typed-in one leaves these empty
+  ask text check (length(ask) <= 400),
+  why jsonb,                    -- "a question" or { q, points }
+  points text[],                -- what a full answer says, ticked when marking
+  eg text check (length(eg) <= 1000),
+  fresh jsonb check (jsonb_typeof(fresh) = 'array'), -- questions not seen yet, two or more so a missed one is asked differently
   created_at timestamptz not null default now(),
   foreign key (topic_id, student) references v2_topics (id, student) on delete cascade
 );
@@ -59,6 +65,7 @@ create table v2_visits (
   sac_id uuid,
   mode text not null,
   how text check (how in ('learn', 'memorise', 'revise', 'test')), -- the way in the student took
+  early boolean not null default false, -- gone over before it was due: a right answer here changes no dates
   day date not null, -- the student's own day, not the server's
   mins smallint not null check (mins between 1 and 60),
   results jsonb not null check (jsonb_typeof(results) = 'object'), -- { idea id: 0 not yet, 1 with help, 2 recalled }
