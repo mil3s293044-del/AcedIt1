@@ -13,7 +13,7 @@
 .tbar,.nt,.smp{transition:opacity 500ms}.flowing .tbar,.flowing .nt{opacity:.42}.flowing .smp{opacity:.6}.flowing .tbar:is(:hover,:focus-within),.flowing .nt:is(:hover,:focus-within),.flowing .smp:is(:hover,:focus-within){opacity:1}
 .sheet.en{transition:box-shadow 600ms}.flowing .sheet{box-shadow:0 2px 3px rgba(0,0,0,.2),0 44px 80px -26px rgba(0,16,8,.8),0 0 120px 10px rgba(134,224,76,.07)}
 /* sent */
-.sent .rw .tbn,.sent .mt{opacity:0;transition:opacity 160ms}.sent .rdg{opacity:1}.sent .rdg .qt{margin:0}
+.sent .rw .tbn,.sent .mt{opacity:0;transition:opacity 160ms}.sent .rdg{opacity:1}.sent .rdg .qt{margin:0}.sheet:has(.rdg) .mt{display:none}
 .gho{position:fixed;z-index:7;background:var(--sheet);border-radius:22px;box-shadow:0 34px 60px -24px rgba(0,16,8,.62)}
 /* where the marks are */
 .mkd{position:relative;overflow:clip}.tb .mkd{border-radius:20px}.mkd header{align-items:center}.mkd header .mps{margin-left:auto}.mps{display:inline-flex;gap:5px;align-items:center}.mps i{width:18px;height:7px;border-radius:9px;background:#D5E0D9;transition:background 260ms}.mps i.y{background:var(--mark)}.wkd2 .mps{margin-left:10px;vertical-align:middle}.mps .nu{animation:mnu 620ms 380ms var(--ease) backwards}@keyframes mnu{from{background:#D5E0D9;scale:.4 1}}
