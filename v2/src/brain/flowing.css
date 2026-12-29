@@ -1,7 +1,7 @@
 /* writing an answer: one calm sheet, with a branch growing from it */
 .nrv{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:8}
 .w .wk{padding-top:clamp(18px,5vh,56px)}.desk{position:relative;width:100%;max-width:760px;margin-inline:auto}.w .wk.side{display:block}.w .wk.side .desk{padding-left:76px}.w .wk.side .desk>[data-slot=card]{position:absolute;left:0;top:14px;width:168px;margin:0;aspect-ratio:5/7}
-.tb .sheet,.tb .sheet.exam{position:relative;overflow:hidden;isolation:isolate;border-radius:22px;padding:26px 34px 22px;display:flow-root}.tb .paper .sheet{border-radius:8px}
+.tb .sheet,.tb .sheet.exam{position:relative;overflow:clip;isolation:isolate;border-radius:22px;padding:26px 34px 22px;display:flow-root}.tb .paper .sheet{border-radius:8px}
 .sheet>*{position:relative;z-index:1}
 .sheet .tag{display:flex;justify-content:space-between;align-items:center;gap:8px 16px;margin-bottom:12px;color:var(--mark)}.exam .tag span{font-weight:600;color:inherit}.sheet .tag em{font-style:normal;font-weight:500;color:var(--ssoft)}
 .exam .tag .mbs{display:flex;flex:none;align-items:center;gap:6px;font:500 15px/1 Inter,sans-serif;color:var(--ssoft)}.mbs i{width:24px;height:24px;border:1.5px solid #8FA398;border-radius:6px;font:600 13px/21px var(--d);text-align:center;font-style:normal}.mbs i:last-of-type{margin-right:4px}.sheet h1 .vm{display:none}
@@ -53,3 +53,12 @@
 
 /* room between the button and the first row of ideas */
 .tb.w .chz .pks{margin-top:28px}
+/* breathing room on small screens, and the one main button always in reach */
+.wn .said,.wn .bkd{margin-top:18px}.cover .rw{margin-top:18px}.sheet .qs{margin-top:14px}
+@media(max-width:699px){.wn .big{margin-bottom:12px}.wn h1.sm{line-height:1.14}.sheet .qs button{min-height:46px}.paper .qf .lp{max-height:168px}.sheet:has(.qf) textarea{min-height:84px}.say>.tbn{box-shadow:0 16px 12px 12px rgba(5,20,14,.95)}.endv{gap:16px}}
+.sheet .ft,.sheet .qs+.rw{position:sticky;bottom:0;z-index:4;background:var(--sheet);padding-bottom:8px;margin-bottom:-8px}.sheet .qs+.rw{padding-top:10px}
+@media(max-width:699px){.endv .rw{position:sticky;bottom:0;z-index:50;padding:10px 20px 14px;margin-inline:-20px;background:linear-gradient(rgba(6,27,21,0),rgb(6,27,21) 24%)}}
+.fin h1+.mvd{margin-top:20px}
+@media(max-width:699px){.mm .rw{position:sticky;bottom:0;z-index:50;padding:10px 0 12px;background:linear-gradient(rgba(6,27,21,0),rgb(6,27,21) 24%)}}
+@media(max-width:699px){.mm .mbox{order:2;min-height:300px!important}.mm .rw{order:3;margin-inline:-20px;padding-inline:20px}.mm .rw .tbn{flex:1}.tb:not(.w) .tsw [data-slot=card]{width:min(210px,calc((100dvh - 500px)*.714));min-width:150px}}
+@media(max-width:699px){.tsw .tag+h1,.wn .tag+h1{margin-top:6px}.tsw h1+.sub{margin-top:10px}}
