@@ -187,6 +187,7 @@ function answer(s, a = {}) {
       if (s.returning) n.at = n.queue.findIndex(z => z.do === 'handin') - 1; break;
     case 'handin': {                               // sure but wrong goes first
       const ids = n.queue.filter(z => z.do === 'question').map(z => z.idea), bad = ids.filter(i => n.marks[i] !== 'right').sort((p, r) => (n.sure[r] ? 1 : 0) - (n.sure[p] ? 1 : 0)), rose = [];
+      n.was = structuredClone(n.st);
       for (const i of ids) if (n.marks[i] === 'right') { n.rose = null; proved(n, i); if (n.rose) rose.push(n.rose); } else miss(n, i);
       n.rose = null; soon(q(n, 'score', null, { right: ids.length - bad.length, of: ids.length, rose }), ...bad.flatMap(i => [q(n, 'marked', i, { got: n.marks[i], hint: true, said: n.said[i] }), q(n, 'mend', i, { of: 'question' })])); break;
     }
@@ -199,6 +200,13 @@ const wants = (n, i) => n.st[i].stage === 2 && !n.st[i].part.includes('link') ? 
 const OFFERS = 2;
 function offer(n, id) { const x = n.st[id]; if (n.way !== 'memorise' || n.tries[id] !== 1 || n.tried[id] || x.stage < 2 || x.stage > 3 || (n.offers || 0) >= OFFERS || n.spent + 2.6 * (1 + (n.offers || 0)) + 1.3 * n.queue.slice(n.at + 1).filter(z => z.do === 'recall').length + n.pool.reduce((m, i) => m + (n.st[i].stage ? 0 : cost(n, i) + 1.8), 0) > n.budget) return []; n.offers = (n.offers || 0) + 1; return [q(n, 'skip', id)]; }
 function backAgain(n, id) { n.again = n.again.filter(i => i !== id); delete n.lost[id]; if (n.st[id].stage < 2) rise(n, id, 2); }
+
+/* a test answer that was marked too low and now has every mark: as if it had been right when it was handed in */
+function recount(s, id) {
+  const n = structuredClone(s), mine = z => z.idea === id && (z.do === 'marked' || z.do === 'mend');
+  n.st[id] = structuredClone(s.was[id]); delete n.lost[id]; n.marks[id] = 'right'; n.rose = null; proved(n, id);
+  n.queue = [...n.queue.slice(0, n.at), { do: 'marked', idea: id, got: 'right' }, ...n.queue.slice(n.at).filter(z => !mine(z))]; return n;
+}
 
 const results = s => Object.fromEntries(Object.keys(s.touched).map(i => [i, s.stuck[i] ? 0 : s.helped[i] || s.lost[i] ? 1 : 2]));
 /* slipped = comes back as a quick catch next study night: something they had is gone, or the first two stages wouldn't stick.
@@ -217,4 +225,4 @@ function suggest(t) {
   if (got.some(i => i.due)) return I.every(i => stageOf(i) >= 4) ? 'test' : t.type !== 'facts' && got.length === I.length && t.visits % 2 === 0 ? 'revise' : 'memorise';
   return I.some(i => stageOf(i) < 4) ? 'learn' : null;
 }
-export { begin, empty, screenOf, canSkip, progress, answer, results, stages, suggest, MIN };
+export { begin, empty, screenOf, canSkip, progress, answer, recount, results, stages, suggest, MIN };

@@ -16,7 +16,7 @@ async function start() {
   h.sync(); const [B] = await load; brain = B; const name = user && (user.user_metadata?.full_name || user.email) || '';
   const me = () => { const b = document.createElement('button'); b.type = 'button'; b.className = 'me'; b.setAttribute('aria-label', 'Your account'); b.textContent = (name[0] || '•').toUpperCase(); b.onclick = () => sheet({ name, email: user?.email, h, account: user && account }); return b };
   /* the day a night belongs to is the day it began, so a session finished after midnight still counts for that night */
-  const first = args(); await B.begin({ ...first, avatar: me, onSave: (kind, data) => h.add(kind, data, today) });
+  const first = args(); await B.begin({ ...first, avatar: me, onSave: (kind, data) => h.add(kind, data, today), mark: user && account.mark });
   document.getElementById('boot')?.remove(); if (late) pulled.then(any => any && look(true));
 
   /* a new day, or something saved on another device. It waits until nobody is in the middle of anything */

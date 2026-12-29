@@ -9,7 +9,7 @@ create table study_history (
   student uuid not null references auth.users (id) on delete cascade,
   seq bigint generated always as identity,   -- the order things arrived in
   day date not null,                         -- the student's own date, not the server's
-  kind text not null check (kind in ('session', 'lit', 'night', 'date', 'tool')),
+  kind text not null check (kind in ('session', 'lit', 'night', 'date', 'tool', 'flag')),
   data jsonb not null check (jsonb_typeof(data) = 'object' and pg_column_size(data) < 20000),
   created_at timestamptz not null default now()
 );

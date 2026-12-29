@@ -11,6 +11,8 @@
     "dev:web": "vite",
     "dev:v2": "vite -c v2/vite.config.js",
     "build:v2": "vite build -c v2/vite.config.js",
+    "build:mark": "node v2/server/build.mjs",
+    "check:mark": "node v2/server/check.mjs",
     "test:v2": "node --import ./src/lib/_aliasLoader.mjs --test v2/test/*.test.mjs",
     "dev:api": "node server.mjs",
     "build": "vite build",

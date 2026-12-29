@@ -1,3 +1,4 @@
+import*as marker from'./marker.js';
 import{load,build,U,spots,fibre,rng,TINT,T}from'./scene.js';
 import{topic}from'./topics.js';import*as table from'./table.js';import*as show from'./show.js';import*as plan from'./plan.js';import*as nights from'./nights.js';import{climbs}from'./stages.js';import{suggest}from'./engine/modes.js';import*as grow from'./grow.js';import{TOPIC,OPEN,codesOf,pack,unpack}from'../app/codes.js';
 const $=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e},stage=document.getElementById('stage'),note=document.getElementById('note'),mq=matchMedia('(max-width:700px)'),quiet=matchMedia('(prefers-reduced-motion:reduce)'),P=()=>mq.matches;
@@ -196,6 +197,7 @@ function session(){const i=cur,way=mode,c=mixing,mix=c?.mix&&c,only=c?.catch,M=!
   unit:r=>{if(mix)return;const u=TOP[i][1],T=TOP.map((t,j)=>j).filter(j=>TOP[j][1]==u);return T.every(j=>j==i?kinds(i).every((k,n)=>r[n]>0||k=='g'||k=='!'):tally(j).ok==TOP[j][3].length)&&{name:'Unit '+(u+1),n:T.length}},
   ok:mine,state:()=>met,order:()=>({slipped:only||(way=='learn'?firstUp[i]||[]:[]).filter(k=>!M||M.includes(k)),due:at.map((_,k)=>st(k)=='d'?String(k):0).filter(k=>k&&(!M||M.includes(k)))}),
   get dates(){return plan.path(i)},get next(){return plan.next(i)},get full(){return full},tool:p=>plan.tool(p),plan,road,times:mix||only?null:k=>plan.times(at[k][0],at[k][1]),another:()=>table.again(session()),then:then&&{label:'Now meet something new',go(){mode='learn';mixing=null;table.again(session())}},
+  flag:d=>{const a=at[d.idea]||[i];save('flag',{...d,topic:TOPIC[a[0]],idea:a.length>1?codesOf(a[0])[a[1]]:d.idea,way})},
   light:k=>{const[t,j]=at[k];glow(null,j,t);save('lit',{topic:TOPIC[t],idea:codesOf(t)[j],test:way=='test'})},pt:k=>{const r=stage.getBoundingClientRect(),o=S&&A.p||place('topic'),[t,j]=at[k],[x,y]=px(t==i?o.tops[i].ids[j]:o.tops[i].hub);return[r.left+x,r.top+y]},
   done(r,tools,stages,won){const by={},lit=[],T={},A2=n=>Object.fromEntries(Object.entries(n).map(([j,v])=>[codesOf(i)[j],v]));for(const k in r){const[t,j]=at[k];(by[t]||={})[j]=r[k];if(won?won.has(k):r[k]>0)lit.push([t,+j]);else if(met[k])got.set(t+'.'+j,'d')}
    if(!mix)for(const k in tools)T[at[k][1]]=tools[k];const e={topic:TOPIC[i],way,r:Object.fromEntries(Object.entries(by).map(([t,o])=>[TOPIC[t],pack(t,o)])),lit:lit.map(([t,j])=>[TOPIC[t],codesOf(t)[j]]),tools:A2(T),stages:A2(stages||{}),links:(ties[key]||[]).map(([t,a,b])=>[TOPIC[t],codesOf(t)[a],codesOf(t)[b]]),level:table.level(i),night:plan.now(),...(mix?{mix:mix.why=='look'?'look':'mock'}:{})};
@@ -263,7 +265,7 @@ let wasP=P();const redo=()=>{if(!fit()||!ui)return;const p=P()!=wasP;wasP=P();if
 new ResizeObserver(redo).observe(stage);new IntersectionObserver(e=>seen=e[0].isIntersecting).observe(stage);
 /* everything a caller needs. rows: the student's history, oldest first, each with the night it happened on (0 is their first) */
 export const quietNow=()=>!busy&&!table.isOpen()&&!nights.isOpen()&&here!='topic';
-export async function begin({rows,start,today,onSave,avatar}){save=onSave;me=avatar;replay(rows,start,today);fit();
+export async function begin({rows,start,today,onSave,avatar,mark}){save=onSave;marker.connect(mark||null);me=avatar;replay(rows,start,today);fit();
  try{if(/still/.test(location.hash))throw 0;G=await load();S=build(canvas,G,{keep:false,pts:P()?16000:30000});canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();S=null;still=true;stills(here)})}catch(e){S=null;still=true;canvas.remove()}
  if(S){W=0;fit();S.cam=C;bioAt=spots(G,2,20,{z:.2,edge:7}).filter(q=>px0(q,HOT[2])).slice(0,TOP.length).map(q=>q.addScaledVector(q.nrm,-.02));home=homeLights();U.mode.value=2}
  await go('home');if(S&&!quiet.matches)intro=performance.now();requestAnimationFrame(tick);if(S)setTimeout(show.warm,1900)}

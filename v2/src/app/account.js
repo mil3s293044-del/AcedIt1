@@ -13,3 +13,6 @@ export const useCode = async (email, token) => ok(await db.auth.verifyOtp({ emai
 export const signOut = () => db.auth.signOut({ scope: 'local' });
 export const onSignedOut = f => db.auth.onAuthStateChange(e => e == 'SIGNED_OUT' && f());
 export const remote = { pull: async after => ok(await db.from('study_history').select('id,seq,day,kind,data').gt('seq', after).order('seq').limit(500)), push: async items => ok(await db.rpc('add_history', { items })) };
+/* one answer to our marking server. Only the question and the answer go, never who the student is */
+export const mark = async (body, signal) => { const { data, error } = await db.functions.invoke('mark', { body, signal }); if (!error) return data;
+  let code = ''; try { code = (await error.context.json()).code } catch { /* no reply at all */ } if (error.context?.status == 404 && code != 'unknown') code = 'off'; throw Object.assign(Error('marking'), { code: code || 'busy' }) };
