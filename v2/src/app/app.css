@@ -1,0 +1,16 @@
+/* The brain as the whole app: it fills the screen, with nothing around it. */
+html,body{height:100%}html{scrollbar-gutter:auto}body{background:#06170F;overflow:hidden}main{max-width:none;margin:0;padding:0;height:100%}
+#stage,#stage:is(#stage){max-width:none;min-height:0;aspect-ratio:auto;width:100%;height:100vh;height:100dvh;border-radius:0;margin:0}
+.note{position:fixed;z-index:30;left:50%;top:76px;transform:translateX(-50%);width:max-content;max-width:min(440px,calc(100vw - 32px));margin:0;padding:12px 18px;border-radius:16px;background:rgba(4,30,24,.9);color:#F2FBF6;text-align:center;font-size:16px;line-height:1.4;pointer-events:none;transition:opacity .25s}.note:empty{opacity:0}
+.me{width:44px;height:44px;border-radius:50%;background:#fff;color:#16261F;font:700 17px Gabarito,sans-serif;display:grid;place-content:center}
+.lb.soon{opacity:.62}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#boot,.door{position:fixed;inset:0;z-index:50;background:#06170F center/cover no-repeat;display:grid;place-items:center;color:#F2FBF6;overflow:auto}
+.door,#boot{background-image:linear-gradient(rgba(4,20,14,.72),rgba(4,20,14,.88)),url(/img/home0.jpg);transition:opacity .35s}.door.bye{opacity:0}
+@media(max-width:700px){.door,#boot{background-image:linear-gradient(rgba(4,20,14,.72),rgba(4,20,14,.88)),url(/img/p-home0.jpg)}}
+.din{width:min(400px,100%);padding:32px 24px;text-align:center}.wm{display:inline-flex;align-items:center;gap:10px;font:700 21px Gabarito,sans-serif}.wm svg{width:22px}
+.din h1{font:800 clamp(30px,6vw,40px)/1.08 Gabarito,sans-serif;margin:28px 0 12px;text-wrap:balance}.din p{margin:0 0 28px;color:#CDE9DD;overflow-wrap:anywhere}
+.din .go,.acct .go{display:block;width:100%}.go:disabled{opacity:.6}.din input{width:100%;height:56px;border:0;border-radius:16px;background:#fff;color:#14201A;padding:0 18px;font:400 18px Inter,sans-serif;margin:0 0 14px;text-align:center}
+.din .alt,.acct .alt{display:block;margin:12px auto 0;min-height:44px;padding:0 16px;font-weight:600;text-decoration:underline;text-underline-offset:4px}.din .err{margin:12px 0 0;min-height:26px;color:#FFD67C}
+.acct{border:0;border-radius:24px;padding:28px 26px 22px;width:min(420px,calc(100vw - 24px));background:#fff;color:#16261F;text-align:center}.acct::backdrop{background:rgba(2,14,10,.66)}.acct h2{margin:0;font-size:26px;overflow-wrap:anywhere}.acct p{margin:4px 0 0;color:#40544A;overflow-wrap:anywhere}.acct .sv{margin:18px 0 22px;color:#16261F;font-weight:500}.acct .fine{margin-top:16px;font-size:13px;line-height:1.45}.acct a{color:#17603F}
+@media(prefers-reduced-motion:reduce){.note,.door{transition:none}}

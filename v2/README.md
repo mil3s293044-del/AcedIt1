@@ -2,19 +2,36 @@
 
 The new app, built beside the live one. Nothing here is served to students, and nothing in `../src` or `../server.mjs` changes because of it.
 
-    npm run dev:v2      http://localhost:5180 (add ?sample for a made-up student)
+    npm run dev:v2      http://localhost:5180 (add #still for the version without 3D)
     npm run test:v2
     npm run build:v2
 
-You open on your brain and zoom in: brain, subject, unit, topic. A unit is a cell with its topics inside; a SAC is a labelled group within it, not a level. A topic then opens into four ways to study it (`src/core/ways.js`). The steps inside each are in `src/core/modes.js`, and `src/core/session.js` runs them on the student's own ideas. Every level opens even when it is empty. The address holds where you are, so the browser's back button zooms out.
+With no settings, `dev:v2` skips sign-in and saves in this browser only. A built copy with no settings says it isn't connected. Only Enzymes can be studied so far.
+
+## Setting it up
+
+1. Make a **new** Supabase project for v2, separate from the live one.
+2. SQL Editor: paste all of `db/0002_history.sql` and run it once.
+3. Authentication, Sign In / Providers: turn on Google (it needs a client ID and secret from Google Cloud; Supabase shows the callback address to paste there). Email is on already.
+4. Authentication, Emails: put `{{ .Token }}` in both the "Confirm sign up" and "Magic link" templates, so the email holds a code. Add an email sender (SMTP) before real students use it, as the built-in one only sends a few an hour.
+5. Authentication, URL Configuration: add `http://localhost:5180/**`, and later the real address.
+6. Copy `env.example` to `.env.local` in this folder and fill in the project address and its **publishable** key. Never the secret key.
+
+## What is where
 
 | Where | What |
 |---|---|
-| `src/config.js` | The choices still open, one line each |
-| `src/core/` | What a student has, what Start picks, and the study steps. No screen code. `tonight.js` and `modes.js` are the study flow's own rules files; change them there first |
-| `src/store/` | Saving. This browser only for now; accounts replace this one file |
-| `src/scene/` | The look and the zoom. `tree.js` says what is drawn, `layout.js` where it sits, `camera.js` how it moves, `shape.js`, `gl.js` and `look.js` draw it. The names are real buttons on top, so it still works with no 3D |
-| `src/screens/` | The words, the one main button, the sheets, and studying |
-| `db/` | The database plan. Not applied anywhere |
+| `src/app/` | The page itself: `main.js` starts it, `account.js` is sign-in, `history.js` saves, `screens.js` is the sign-in and account screens, `codes.js` the names used in saved history |
+| `src/brain/` | The brain and the study flow, brought over from the clickable sample. `app.js` is the zoom and the 3D, `table.js` a session, `enzymes.js` the lessons and questions, `marker.js` the marking, `plan.js` and `nights.js` what comes back when, `grow.js` how the brain grows |
+| `src/core/days.js` | Dates, always the student's own |
+| `db/0002_history.sql` | The database this version uses. `test/history.sql` checks that students can't reach each other's work |
+| `db/0001_brain.sql` | A later plan, not applied and not needed |
+| `src/main.jsx`, `src/core`, `src/store`, `src/scene`, `src/screens` | The first framework. No longer loaded, kept with its tests until its session rules are brought over or dropped |
 
-Rules that hold everywhere: light only comes from an answer the student recalled, and is worked out from visits, never stored. The student marks their own answers by ticking what they said; AI marking is not built. Say dates, never days left. One main button on a screen.
+## Rules
+
+- Everything a student has is worked out by replaying their history, which only ever grows. Nothing else is stored, so nothing can disagree with it. Renaming a code in `codes.js` would lose old work: add, never rename.
+- A student's work is kept on their device first, then sent. The browser can read its own student's rows and can only add through `add_history`, which takes the student from who is signed in.
+- Only a right answer from memory lights or grows anything.
+- Marking for now is by matching words and the student's own ticks. AI marking comes later and runs on our server.
+- A session left half way isn't kept after a refresh, though right answers already given are.
