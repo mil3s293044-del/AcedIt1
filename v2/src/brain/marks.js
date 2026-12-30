@@ -1,0 +1,18 @@
+/* Where the marks are, one mark at a time: the words that earned it light up, its number lifts off them and lands on the point it paid for, and the count goes up.
+   A mark that isn't there yet opens calmly. A tap finishes it at once, and Next never waits. */
+const calm = matchMedia('(prefers-reduced-motion:reduce)');
+const wait = (t, S) => new Promise(r => { if (S.over) return r(); const i = setTimeout(r, t); S.off.push(() => { clearTimeout(i); r() }) });
+const STEP = 640, LOST = 460;
+export const length = (hit, v) => calm.matches || !v ? 0 : 500 + hit.reduce((s, y) => s + (y ? STEP : LOST), 0);
+export function burst(e, n = 8) { if (calm.matches) return; const b = document.createElement('b'); b.className = 'mbur'; b.setAttribute('aria-hidden', 'true'); b.innerHTML = Array.from({ length: n }, (_, i) => `<s style="--a:${i * 360 / n}deg"></s>`).join(''); e.append(b); setTimeout(() => b.remove(), 700) }
+export async function play(box, { after = 0, on = () => {}, end = () => {} } = {}) {
+  if (!box || calm.matches || !box.querySelector('.yr')) return; const S = { over: 0, off: [] }, L = [...box.querySelectorAll('li')], C = box.querySelector('.cnt'), P = [...box.querySelectorAll('.mps i')], of = L.length; let n = 0;
+  box.classList.add('seq'); C.textContent = `0 of ${of}`;  P.forEach(e => e.classList.remove('y'));
+  const finish = () => { if (S.over) return; S.over = 1; S.off.forEach(f => f()); box.querySelectorAll('.mfly').forEach(e => e.remove()); L.forEach(e => e.classList.add('on')); box.querySelectorAll('mark').forEach(e => e.classList.add('on')); P.forEach((e, i) => e.classList.toggle('y', L[i].matches('.y'))); C.textContent = `${L.filter(e => e.matches('.y')).length} of ${of}`; box.classList.add('end'); end(L.map(e => e.matches('.y'))) };
+  box.addEventListener('click', e => e.target.closest('button,a') || finish());
+  await wait(after, S);
+  for (let i = 0; i < of && !S.over && box.isConnected; i++) { const l = L[i], y = l.matches('.y'), m = y && [...box.querySelectorAll('mark')].find(e => e.dataset.m.split(',').includes(String(i + 1)));
+    if (!y) { l.classList.add('on'); await wait(LOST, S); continue }
+    if (m) { m.classList.add('on'); await wait(230, S); if (S.over) break; const a = (m.querySelector('sup') || m).getBoundingClientRect(), b = l.querySelector('i').getBoundingClientRect(), o = box.getBoundingClientRect(), f = document.createElement('b'); f.className = 'mfly'; f.textContent = i + 1; f.setAttribute('aria-hidden', 'true'); box.append(f); const x0 = a.left - o.left - 10, y0 = a.top - o.top - 10, x1 = b.left - o.left, y1 = b.top - o.top, K = []; for (let k = 0; k <= 12; k++) { const u = k / 12, e = u * u * (3 - 2 * u), q = 1 - e, cx = (x0 + x1) / 2 + 46, cy = Math.min(y0, y1) - 34; K.push({ transform: `translate(${q * q * x0 + 2 * q * e * cx + e * e * x1}px,${q * q * y0 + 2 * q * e * cy + e * e * y1}px) scale(${.55 + .75 * Math.sin(Math.min(1, u * 1.25) * Math.PI * .5) - .3 * u})`, opacity: k ? 1 : 0 }) } f.animate(K, { duration: 330, easing: 'linear', fill: 'both' }); await wait(330, S); f.remove() } else await wait(200, S);
+    if (S.over) break; l.classList.add('on', 'hit'); on(i); burst(l.querySelector('i')); n++; C.textContent = `${n} of ${of}`; C.classList.remove('pop'); void C.offsetWidth; C.classList.add('pop'); P[i] && P[i].classList.add('y'); await wait(m ? STEP - 560 + 60 : 240, S) }
+  if (!S.over) { S.over = 1; L.forEach(e => e.classList.add('on')); box.classList.add('end'); if (n == of && of > 1) box.classList.add('all'); await new Promise(r => setTimeout(r, 380)); if (box.isConnected) end(L.map(e => e.matches('.y'))) } }
