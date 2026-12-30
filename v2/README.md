@@ -12,9 +12,11 @@ With no settings, `dev:v2` skips sign-in and saves in this browser only. A built
 
 1. Make a **new** Supabase project for v2, separate from the live one.
 2. SQL Editor: paste all of `db/0002_history.sql` and run it once.
-3. Authentication, Sign In / Providers: turn on Google (it needs a client ID and secret from Google Cloud; Supabase shows the callback address to paste there). Email is on already.
-4. Authentication, Emails: put `{{ .Token }}` in both the "Confirm sign up" and "Magic link" templates, so the email holds a code. Add an email sender (SMTP) before real students use it, as the built-in one only sends a few an hour.
-5. Authentication, URL Configuration: add `http://localhost:5180/**`, and later the real address.
+3. Authentication, URL Configuration: set the Site URL to the site's address and add that address followed by `/**` under Redirect URLs (and `http://localhost:5180/**` for running it here). Email sign-in works from here, but Supabase's own sender only writes to members of your Supabase team.
+4. Before anyone else signs in, Authentication, Emails, SMTP Settings: add an email sender such as Resend. That opens it to every address and unlocks the templates, so put `{{ .Token }}` in "Confirm sign up" and "Magic link" to send a code as well as a link. New free projects can't change the templates without a sender.
+5. Authentication, Sign In / Providers: turn on Google (it needs a client ID and secret from Google Cloud; Supabase shows the callback address to paste there). The Google button appears by itself once it's on.
+
+To host it: a Render static site from this branch, build command `npm install && npm run build:v2`, publish directory `v2/dist`, and the two `VITE_V2_` variables from step 6.
 6. Copy `env.example` to `.env.local` in this folder and fill in the project address and its **publishable** key. Never the secret key.
 
 ### AI marking

@@ -8,7 +8,9 @@ const ok = ({ data, error }) => { if (error) throw Object.assign(Error(error.mes
 const before = () => { try { return JSON.parse(localStorage.getItem('acedit2:signin')).user || null } catch { return null } };
 export const current = () => Promise.race([db.auth.getSession().then(({ data, error }) => data.session?.user || (error?.name == 'AuthRetryableFetchError' ? before() : null)), new Promise(r => setTimeout(() => r(before()), 4000))]);
 export const google = async () => ok(await db.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: 'select_account' } } }));
-export const sendCode = async email => ok(await db.auth.signInWithOtp({ email }));
+/* Google only shows once it's turned on in the project. If we can't tell, show it */
+export const hasGoogle = () => fetch(url + '/auth/v1/settings', { headers: { apikey: key }, signal: AbortSignal.timeout(3000) }).then(r => r.json()).then(s => s.external?.google !== false).catch(() => true);
+export const sendCode = async email => ok(await db.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } }));
 export const useCode = async (email, token) => ok(await db.auth.verifyOtp({ email, token, type: 'email' })).user;
 export const signOut = () => db.auth.signOut({ scope: 'local' });
 export const onSignedOut = f => db.auth.onAuthStateChange(e => e == 'SIGNED_OUT' && f());
