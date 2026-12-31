@@ -21,6 +21,9 @@ export function createHistory({ who, remote, box = localStorage, newId = () => c
   const sync = () => remote ? sending ||= send().catch(e => set(e?.signedOut ? 'signedout' : 'waiting')).finally(() => { sending = null }) : Promise.resolve();
   return { sync, pull, get state() { return state }, get waiting() { return remote ? unsent().length : 0 }, get lost() { return lost },
     add(kind, data, day) { const r = { id: newId(), day, kind, data }; rows.push(r); write(box, K, rows); if (remote) { if (!write(box, Q, [...read(box, Q), r])) extra.push(r); sync() } return r },
+    /* what they did as a guest, before they had an account. The ids stay the same, so doing this twice saves it once */
+    adopt(guest) { const have = new Set([...rows, ...unsent()].map(r => r.id)), fresh = guest.filter(r => r?.id && r.day && r.kind && r.data && !have.has(r.id)).map(({ id, day, kind, data }) => ({ id, day, kind, data })); if (!fresh.length) return 0;
+      rows.push(...fresh); write(box, K, rows); if (remote) { if (!write(box, Q, [...read(box, Q), ...fresh])) extra.push(...fresh); sync() } return fresh.length },
     /* what the brain needs to start: the first day, and each thing with the night it happened on */
     replay(today) { const all = sorted(), start = all.length && all[0].day < today ? all[0].day : today; return { start, rows: all.map(r => ({ kind: r.kind, data: r.data, night: Math.max(0, daysBetween(start, r.day)) })), today: daysBetween(start, today) } },
     /* signing out clears this device, except anything that hasn't reached the account yet */

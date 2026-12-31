@@ -9,10 +9,18 @@ const before = () => { try { return JSON.parse(localStorage.getItem('acedit2:sig
 export const current = () => Promise.race([db.auth.getSession().then(({ data, error }) => data.session?.user || (error?.name == 'AuthRetryableFetchError' ? before() : null)), new Promise(r => setTimeout(() => r(before()), 4000))]);
 export const google = async () => ok(await db.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: 'select_account' } } }));
 /* Google only shows once it's turned on in the project. If we can't tell, show it */
-export const hasGoogle = () => fetch(url + '/auth/v1/settings', { headers: { apikey: key }, signal: AbortSignal.timeout(3000) }).then(r => r.json()).then(s => s.external?.google !== false).catch(() => true);
-export const sendCode = async email => ok(await db.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } }));
+export const hasGoogle = () => fetch(url + '/auth/v1/settings', { headers: { apikey: key }, signal: AbortSignal.timeout(2000) }).then(r => r.json()).then(s => s.external?.google !== false).catch(() => true);
+export const sendCode = async (email, box) => { const captchaToken = await person(box); return ok(await db.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname, captchaToken } })) };
+/* Cloudflare's check that a person is asking, so nobody can use our form to flood an inbox. Off until its key is set. It stays invisible unless Cloudflare is unsure */
+const site = import.meta.env.VITE_V2_TURNSTILE_KEY; let loading;
+const person = box => { if (!site || !box) return undefined; loading ||= new Promise((r, no) => { const s = document.createElement('script'); s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'; s.onload = r; s.onerror = () => { loading = null; no(Error('captcha')) }; document.head.append(s) });
+  return loading.then(() => new Promise((r, no) => { box.innerHTML = ''; const w = document.createElement('div'); box.append(w); window.turnstile.render(w, { sitekey: site, appearance: 'interaction-only', callback: r, 'error-callback': () => { no(Error('captcha')); return true } }) })) };
 export const useCode = async (email, token) => ok(await db.auth.verifyOtp({ email, token, type: 'email' })).user;
 export const signOut = () => db.auth.signOut({ scope: 'local' });
+export const signOutEverywhere = async () => { const { error } = await db.auth.signOut({ scope: 'global' }); if (error) throw error };
+/* The age on this account: true, false, or null when we can't tell (no connection, or 0004_age.sql hasn't been run). The database is what enforces it */
+export const hasAge = async () => { try { return ok(await db.rpc('has_age')) } catch { return null } };
+export const saveAge = async (age, asked) => ok(await db.rpc('save_age', { age, asked }));
 export const onSignedOut = f => db.auth.onAuthStateChange(e => e == 'SIGNED_OUT' && f());
 export const remote = { pull: async after => ok(await db.from('study_history').select('id,seq,day,kind,data').gt('seq', after).order('seq').limit(500)), push: async items => ok(await db.rpc('add_history', { items })) };
 /* one answer to our marking server. Only the question and the answer go, never who the student is */
