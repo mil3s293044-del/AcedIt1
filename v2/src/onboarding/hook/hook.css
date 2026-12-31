@@ -1,0 +1,16 @@
+/* The first-visit video. Loaded beside hook.js */
+.hook{position:fixed;inset:0;z-index:9999;background:#010403;overflow:hidden;color:#F2FBF7;font-family:Gabarito,Inter,system-ui,sans-serif;transition:opacity .7s ease;-webkit-tap-highlight-color:transparent}
+.hook.out{opacity:0;pointer-events:none}
+.hook video{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:block;max-width:none;pointer-events:none}
+.hook button{position:absolute;font:600 16px/1 Gabarito,Inter,system-ui,sans-serif;min-height:46px;padding:0 20px;border-radius:999px;border:0;cursor:pointer;display:inline-flex;align-items:center;gap:10px;transition:opacity .4s ease,transform .2s ease,background .2s ease}
+.hook button:active{transform:scale(.96)}
+.hook button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.hook-skip{right:calc(18px + env(safe-area-inset-right));top:calc(18px + env(safe-area-inset-top));color:#F2FBF7;background:rgba(4,14,11,.62)}
+.hook-skip:hover{background:rgba(4,14,11,.86)}
+.hook .hook-sound{left:calc(18px + env(safe-area-inset-left));top:calc(18px + env(safe-area-inset-top));color:#062012;background:#58CC02;box-shadow:0 6px 30px rgba(0,0,0,.35)}
+.hook .hook-sound.on{background:rgba(4,14,11,.62);color:#F2FBF7;padding:0 14px;box-shadow:none}
+.hook .hook-sound svg{width:20px;height:20px;flex:none}
+.hook.big .hook-sound{left:50%;top:50%;translate:-50% -50%;min-height:60px;font-size:20px;padding:0 30px}
+.hook.end .hook-sound{opacity:0;pointer-events:none}
+.hook-words{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.hook:focus{outline:0}

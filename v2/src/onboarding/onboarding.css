@@ -1,0 +1,58 @@
+/* A new student's first few minutes. The picture from scene.js sits behind: beside the words on a wide screen, above them on a phone. */
+.onb-view{position:fixed;inset:0;z-index:39;background:#04100C;overflow:hidden;transition:opacity 900ms cubic-bezier(.22,1,.36,1)}.onb-view.done,.onb-view.bye{opacity:0;pointer-events:none}
+.onb{--act:#86E04C;--act-ink:#0C2413;--ink:#F2FAF5;--soft:#C9E1D5;--hair:rgba(226,245,235,.22);--gold:#FFBE52;--stock:#FEFFFD;--cink:#14201A;--mark:#1E7A3C;--d:Gabarito,system-ui,sans-serif;--ease:cubic-bezier(.22,1,.36,1);position:fixed;inset:0;z-index:40;color:var(--ink);font:400 17px/1.5 Inter,system-ui,sans-serif;display:flex;flex-direction:column;transition:opacity 460ms var(--ease)}
+.onb.bye{opacity:0;pointer-events:none}
+.onb-on #stage>.ui,.onb-on #stage>svg,.onb-on .note{visibility:hidden}
+.onb header{flex:none;display:flex;align-items:center;gap:14px;padding:max(14px,env(safe-area-inset-top)) 20px 10px;min-height:64px;position:relative}
+.owm{display:inline-flex;align-items:center;gap:8px;font:700 19px/1 var(--d)}.owm svg{width:20px}
+.obk{width:44px;height:44px;margin-left:-8px;border-radius:50%;display:grid;place-items:center}.obk svg{width:24px}.obk:hover{background:rgba(226,245,235,.12)}.obk[hidden],.opg[hidden]{display:none!important}
+.opg{display:block;width:min(180px,34vw);height:6px;border-radius:9px;background:var(--hair);overflow:hidden;margin-left:auto}.opg u{display:block;height:100%;background:var(--act);border-radius:9px;transform-origin:0 50%;transform:scaleX(0);transition:transform 460ms var(--ease)}
+.ob{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;padding:8px 20px max(24px,env(safe-area-inset-bottom))}
+.ob section{width:100%;max-width:480px;margin:auto;animation:oin 460ms var(--ease) backwards}.ob section.off{animation:none;opacity:0;transition:opacity 120ms}
+@keyframes oin{from{opacity:0;transform:translateY(14px)}}
+.ob h1{font:800 clamp(30px,4vw,42px)/1.08 var(--d);margin:0 0 14px;text-wrap:balance;outline:0}.ob h1.q{font-size:clamp(24px,2.700vw,30px);line-height:1.2;font-weight:700}
+.ob p{margin:0 0 14px;color:var(--soft);max-width:46ch;text-wrap:pretty}.ob p b{color:var(--ink);font-weight:600}.ob .ey{color:var(--act);font-weight:600;margin-bottom:10px}.ob .sm,.ob small{font-size:15px;line-height:1.5}
+.ob .go{width:100%;min-height:58px}.ob .go:disabled{background:#3C5E4E;color:#C9E1D5;box-shadow:none;cursor:default;transform:none}
+.oft{margin-top:26px}.oft small{display:block;margin-top:16px;color:var(--soft);text-align:center;font-size:14px}
+.ob .alt{display:block;margin:12px auto 0;min-height:44px;padding:0 16px;font-weight:600;text-decoration:underline;text-underline-offset:4px;color:var(--ink)}
+.ob .wide h1{font-size:clamp(38px,5.200vw,64px);line-height:1;letter-spacing:-.01em;margin-bottom:18px}.ob .wide p{font-size:18px;max-width:400px}.ob .wide .sm{font-size:15px}
+/* choices: the choice is the button */
+.ols{display:grid;gap:10px;margin-top:22px}.och{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:58px;padding:10px 20px;border-radius:18px;text-align:left;background:rgba(9,46,35,.86);box-shadow:inset 0 0 0 1.500px rgba(150,236,192,.34);transition:background 120ms,transform 120ms}.och b{font:700 19px/1.25 var(--d)}.och small{color:var(--soft);white-space:nowrap}.och small{white-space:normal;text-align:right}.ols.two{grid-template-columns:1fr 1fr}.two .och{justify-content:flex-start;min-height:54px;padding:8px 16px}.two .och b{font-size:18px}
+@media(hover:hover) and (pointer:fine){.och:hover:not([aria-pressed=true]){background:#12533F}}.och:active{transform:scale(.985)}.och[aria-pressed=true]{background:var(--act);color:var(--act-ink);box-shadow:none}.och[aria-pressed=true] small{color:inherit}.och:disabled{cursor:default}
+/* the lesson picture and the answer sit on white, like every card in the app */
+.lcard{background:var(--stock);color:var(--cink);border-radius:20px;padding:14px;margin:0 0 20px;box-shadow:0 2px 3px rgba(0,0,0,.2),0 34px 60px -24px rgba(0,16,8,.7)}.lcard .lp{max-height:min(280px,32dvh)}
+.opaper{background:var(--stock);color:var(--cink);border-radius:20px;padding:22px 24px 24px;box-shadow:0 2px 3px rgba(0,0,0,.2),0 34px 60px -24px rgba(0,16,8,.7)}.opaper h1{font-size:clamp(22px,2.300vw,26px);line-height:1.25;font-weight:700;text-wrap:pretty}.opaper .ohd{display:flex;justify-content:space-between;gap:12px;max-width:none;color:var(--mark);font-weight:600;font-size:15px;margin:0 0 10px}.ohd span+span{color:#54665D;font-weight:500;white-space:nowrap}
+.opaper textarea{display:block;width:100%;resize:none;border:2px solid #B9CCC1;border-radius:14px;background:#fff;color:var(--cink);font:400 18px/1.5 Inter,sans-serif;padding:12px 14px;margin:4px 0 16px}.opaper textarea:focus{outline:0;border-color:#1E7A3C;box-shadow:0 0 0 3px rgba(30,122,60,.18)}.opaper textarea::placeholder{color:#62746B}
+.opaper .go:disabled{background:#DCE7E0;color:#54665D}
+.opt2{list-style:none;margin:0 0 18px;padding:0;display:grid;gap:10px}.opt2 li{display:grid;grid-template-columns:26px 1fr;gap:12px;align-items:start}.opt2 svg{width:26px;padding:4px;border-radius:50%;background:#1E7A3C;color:#fff}.opt2 i{width:26px;height:26px;border-radius:50%;border:2px dashed #A8660C}.opt2 li:not(.y) span{color:#7A4706;font-weight:500}
+@media(prefers-reduced-motion:no-preference){.opt2 li.y svg{animation:opop 420ms var(--ease) backwards}.opt2 li:nth-child(2) svg{animation-delay:220ms!important}}@keyframes opop{from{transform:scale(0)}}
+/* dates and nights */
+.ocal{background:var(--stock);color:var(--cink);border-radius:20px;padding:12px 14px 16px;margin-top:20px}.ob .ocal p{display:flex;justify-content:space-between;align-items:center;margin:0 0 4px;max-width:none}.ob .ocal p b{font:700 19px/1 var(--d);color:var(--cink)}.ocal p button{width:44px;height:44px;border-radius:50%;font-size:28px;line-height:1;color:#17603F}.ocal p button:disabled{opacity:.3;cursor:default}
+.ocal div{display:grid;grid-template-columns:repeat(7,1fr);text-align:center}.ocal i{font:600 13px/28px Inter,sans-serif;color:#54665D}.ocal [data-d]{height:44px;border-radius:14px;font-weight:600;font-variant-numeric:tabular-nums}.ocal [data-d]:not(:disabled):hover{background:#E3F0E2}.ocal [data-d]:disabled{color:#8A9A91;font-weight:400;cursor:default}.ocal [data-d][aria-pressed=true]{background:#1E7A3C!important;color:#fff}
+.ocal button:focus-visible,.opaper button:focus-visible{outline-color:#1E7A3C;box-shadow:none}
+.ont{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:20px}.ont button{min-height:54px;border-radius:16px;background:rgba(9,46,35,.86);box-shadow:inset 0 0 0 1.500px rgba(150,236,192,.34);font:700 18px/1 var(--d);transition:background 120ms}.ont button:hover{background:#12533F}.ont button[aria-pressed=true]{background:#E9FBE0;color:var(--act-ink);box-shadow:none}.ont button:last-child{grid-column:1/-1}
+.oag{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:20px}.oag .och{justify-content:center;padding:0;text-align:center}.oag .och:first-child,.oag .och:last-child{grid-column:1/-1}
+.opl{list-style:none;margin:20px 0 18px;padding:0}.opl li{display:grid;grid-template-columns:26px 1fr;column-gap:16px;padding-bottom:20px;position:relative}.opl li:not(:last-child)::before{content:"";position:absolute;left:12px;top:26px;bottom:0;width:2px;background:var(--hair)}.opl i{grid-row:1/3;width:26px;height:26px;border-radius:50%;box-shadow:inset 0 0 0 2px #7FDDB4;display:grid;place-items:center}.opl .y i:has(svg){background:var(--act);color:var(--act-ink);box-shadow:none}.opl i svg{width:18px}.opl b{font:700 19px/26px var(--d)}.opl span{color:var(--soft);font-size:16px}.opl .sac i{background:var(--gold);box-shadow:none}.opl .sac b{color:var(--gold)}.opl li:last-child{padding-bottom:0}
+/* the sign-in stand-in, until the real one is joined on */
+.osi input{display:block;width:100%;height:56px;border:0;border-radius:16px;background:#fff;color:var(--cink);padding:0 18px;font:400 18px Inter,sans-serif;margin:0 0 12px}.osi form{margin-top:18px}.osi .or{text-align:center;margin:16px auto;color:var(--soft)}.osi .gg{width:100%;min-height:56px;border-radius:99px;background:#fff;color:#1F1F1F;font:600 17px Inter,sans-serif;margin-top:22px}.osi .err{color:#FFD67C;margin:12px 0 0}.osi .sm{margin-top:18px}
+/* wide: words on the left, the real brain on the right */
+@media(min-width:900px){.ob{padding:0 0 40px clamp(32px,6.500vw,110px)}.ob section{margin:auto 0}.onb header{padding:20px clamp(32px,6.500vw,110px) 8px}.onb-view::after{content:"";position:absolute;inset:0 38% 0 0;background:linear-gradient(90deg,rgba(2,10,7,.86) 0,rgba(2,10,7,.7) 45%,rgba(2,10,7,0) 85%);pointer-events:none}.ob .wide{max-width:560px}.opg{margin-left:20px}.oft small{text-align:left}.ob section>.alt,.oft .alt{margin-left:-16px;margin-right:0}.ob .wide .go,.ob .low .go{width:auto;min-width:220px}.ob .wide .oft{display:flex;align-items:center;gap:24px}.ob .wide .alt{margin:0}}
+/* phone: the brain shows when it's the point, and steps back when there's something to read or write */
+@media(max-width:899px){.onb-view::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(rgba(2,10,7,0) calc(var(--t,50vh) - 90px),rgba(2,10,7,.9) calc(var(--t,50vh) + 10px))}.onb-view[data-at=whole]::after,.onb-view[data-at=lit]::after{background:linear-gradient(rgba(2,10,7,0) calc(var(--t,50vh) - 60px),rgba(2,10,7,.72) calc(var(--t,50vh) + 60px))}
+.ob .low,.ob [class=wide]{display:flex;flex-direction:column;margin:0 auto;min-height:100%}.ob .low{justify-content:flex-end;text-align:center}.ob .low p{margin-inline:auto}.ob .wide .oft{padding-top:6px}.ob .wide h1{margin-top:auto}.ob .wide p{font-size:17px}
+.opaper{padding:18px 18px 20px}.ob textarea{min-height:116px}}
+@media(prefers-reduced-motion:reduce){.onb *,.onb,.onb-view{animation:none!important;transition:none!important}}
+
+/* small phones: the brain sits lower so the words stay clear, and the lesson fits with its button */
+@media(max-width:899px) and (max-height:720px){.lcard{padding:8px;margin-bottom:12px}.lcard .lp{max-height:21dvh}.onb[data-at=lesson] section p{margin-bottom:10px}}
+@media(min-width:900px) and (max-height:720px){.lcard .lp{max-height:26dvh}}
+
+.och b{min-width:max-content}.two .och b,.ob .ols .och b:only-child{min-width:0}
+/* phones: the picture on top, the words and buttons within thumb's reach underneath */
+@media(max-width:899px){.ob section:not(.wide):not(.low){margin:auto auto 0}}
+/* small phones: tighter rows, and the button stays in reach if a list still runs long */
+@media(max-width:899px) and (max-height:720px){.ob{padding-bottom:16px}.ob section>h1:not(.q){font-size:27px;margin-bottom:8px}.ob .q,.opaper h1{font-size:19px!important}.ob p{font-size:15.5px;line-height:1.42;margin-bottom:8px}.ols{gap:8px;margin-top:12px}.och,.two .och{min-height:46px;padding-block:6px}.ob .och small{font-size:13px}.och b,.two .och b{font-size:16.5px;line-height:1.15}.oft{margin-top:14px}.opaper{padding:14px 16px 16px}.ob textarea{min-height:84px}.ob section:not(.wide):not(.low) .oft{position:sticky;bottom:-16px;padding:8px 0 16px;margin-bottom:-16px;background:linear-gradient(transparent,#030D09 22%)}}
+
+/* the narrowest phones */
+@media(max-width:350px){.two .och,.onb .two .och[style*="--sc"]{padding-left:32px;padding-right:8px}.onb .two .och[style*="--sc"]::before{left:13px}.two:not(.nts) .och{min-height:44px;padding-block:3px}.och b,.two .och b{font-size:15.5px}.ocal{padding:6px 10px 8px;margin-top:10px}.ocal [data-d]{height:38px}.ocal i{line-height:22px}}
+.onb.wait{visibility:hidden}

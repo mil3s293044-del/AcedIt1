@@ -1,4 +1,4 @@
-import*as marker from'./marker.js';
+import*as marker from'./marker.js';import{regionsFor,tintsFor}from'./regions.js';
 import{load,build,U,spots,fibre,rng,TINT,T}from'./scene.js';
 import{topic}from'./topics.js';import*as table from'./table.js';import*as show from'./show.js';import*as plan from'./plan.js';import*as nights from'./nights.js';import{climbs}from'./stages.js';import{suggest}from'./engine/modes.js';import*as grow from'./grow.js';import{TOPIC,OPEN,codesOf,pack,unpack}from'../app/codes.js';
 const $=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e},stage=document.getElementById('stage'),note=document.getElementById('note'),mq=matchMedia('(max-width:700px)'),quiet=matchMedia('(prefers-reduced-motion:reduce)'),P=()=>mq.matches;
@@ -114,7 +114,7 @@ function setCam(){const c=C,d=cam.h/(2*TAN);c.position.copy(cam.at).addScaledVec
 const want={home:{sel:-1,selA:0,open:0,net:0,home:1},subject:{sel:2,selA:1,open:.55,net:1,home:0},unit:{sel:2,selA:1,open:.75,net:1,home:0},choose:{sel:2,selA:1,open:.9,net:1,home:0},topic:{sel:2,selA:1,open:1,net:1,home:0}};want.g1={sel:2,selA:1,open:.92,net:1,home:0};want.g2=want.subject;want.g3=want.home;want.check={sel:2,selA:1,open:.7,net:1,home:0};
 let ripple=null,intro=null;
 const burst=(at,dur,reach)=>{if(quiet.matches)return;ripple={t0:performance.now(),dur,reach};U.rw.value=20/reach;U.rc.value.copy(at)};
-function tick(now){requestAnimationFrame(tick);if(!S||document.hidden||!seen||show.busy()&&A.t==1)return;const moving=A.t<1||swell||film||ripple||intro||hov.a%1;if(!moving&&now-(tick.l||0)<30)return;const dt=Math.min(.05,(now-(tick.l||now))/1000);tick.l=now;frame(now,dt)}
+function tick(now){requestAnimationFrame(tick);if(frozen||!S||document.hidden||!seen||show.busy()&&A.t==1)return;const moving=A.t<1||swell||film||ripple||intro||hov.a%1;if(!moving&&now-(tick.l||0)<30)return;const dt=Math.min(.05,(now-(tick.l||now))/1000);tick.l=now;frame(now,dt)}
 let seen=true;
 function frame(now,dt){U.time.value=quiet.matches?1:now/1000;
  if(A.t<1){A.t=Math.min(1,(now-A.t0)/A.ms);const e=ease(A.t);const a=A.a,b=A.b;cam.at.lerpVectors(a.at,b.at,e);cam.d.copy(a.d).lerp(b.d,e).normalize();cam.h=Math.exp(lerp(Math.log(a.h),Math.log(b.h),e));for(const k of['selA','open','net','home'])st[k]=lerp(a.s[k],b.s[k],e);
@@ -140,9 +140,9 @@ const start=()=>{const n=next(),c=plan.tonight()[0];cu=TOP[n][1];cur=n;mixing=c.
 const V={
 home(u){u.append($('div','bar','<span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C9 7 3 10 3 15a4.500 4.500 0 0 0 8 2.800C10.800 19.500 10 21 8.500 22h7c-1.500-1-2.300-2.500-2.500-4.200A4.500 4.500 0 0 0 21 15c0-5-6-8-9-13z"/></svg><b>Acedit</b></span><span></span>'));me&&u.querySelector('.bar span:last-child').append(me());const gb=$('button','gb','Your brain');gb.onclick=seeGrowth;u.querySelector('.bar span:last-child').prepend(gb);
  const bio=TOP.reduce((s,_,i)=>s+tally(i).ok,0),cn=[0,1,2,3,4].map(i=>i==2?bio?bio+' remembered':'Not started':'Coming later');
- ['English','Methods','Biology','History','Chemistry'].forEach((n,g)=>{const e=lab(n,cn[g],'pc',g==2?()=>go('subject'):only(n));e.onpointerenter=e.onfocus=()=>hov.k=g;e.onpointerleave=e.onblur=()=>hov.k=-1;hangs(u,e,HOT[g],'mid')});
+ mine.forEach((n,g)=>{if(!n)return;const e=lab(n,cn[g],'pc',g==2?()=>go('subject'):only(n));e.onpointerenter=e.onfocus=()=>hov.k=g;e.onpointerleave=e.onblur=()=>hov.k=-1;hangs(u,e,HOT[g],'mid')});
  const n=next(),c=plan.tonight()[0];
- startAct(u,day0&&!start0?'First time here? Start with Enzymes. We’ll teach it from the beginning.':last.way?(last.n?'Green is what you just got right.':'Those come back first.')+(n>-1?` ${nextName()[0].toUpperCase()+nextName().slice(1)} is next.`:''):n<0?'':c.catch?`Quick one first: “${names(c.topic)[c.catch[0]]}” slipped last time.`:plan.reason(c))},
+ startAct(u,fresh?fresh:day0&&!start0?'First time here? Start with Enzymes. We’ll teach it from the beginning.':last.way?(last.n?'Green is what you just got right.':'Those come back first.')+(n>-1?` ${nextName()[0].toUpperCase()+nextName().slice(1)} is next.`:''):n<0?'':c.catch?`Quick one first: “${names(c.topic)[c.catch[0]]}” slipped last time.`:plan.reason(c))},
 subject(u){u.append($('div','hd','Biology'),back('Brain','home'));const pos=place('subject'),k=K(),h=hs.subject();
  CELL.forEach((c0,i)=>{const c=c0[k],s=SAC.find(s=>s[2]==i),e=lab('Unit '+(i+1),'','un1',into(i));e.onpointerenter=e.onfocus=()=>hov.k=i;hangs(u,e,spot('subject',[c[0],c[1]+c[3]-(k?.004:.030)]),'top')});
  TOP.forEach((t,i)=>{const e=lab(t[0],'','nm'+(isOpen(i)?'':' soon'),open(i));e.dataset.t=i;e.setAttribute('aria-label',t[0]+', '+(isOpen(i)?words(i):'coming later'));e.onpointerenter=e.onfocus=()=>hov.k=t[1];hangs(u,e,pos.tops[i].hub.clone().addScaledVector(U1,-(k?.017:.034)*h),'top')});
@@ -169,7 +169,7 @@ function past(u,v){const now=plan.now(),a=grow.first(),z=grow.last(now),one=v=='
  const bk=$('button','back','‹&nbsp; Brain');bk.onclick=()=>{if(busy)return;go('home');quit()};u.append($('div','hd','Your brain'),bk);
  const sw=$('div','gsw');sw.setAttribute('role','group');sw.setAttribute('aria-label','Look at');for(const[k,n]of S||!still?SEE:SEE.slice(0,2)){const b=$('button','',n());b.setAttribute('aria-pressed',k==v);b.onclick=()=>{if(busy||k==v)return;film=null;go(k).then(()=>ui.querySelector('.gsw [aria-pressed=true]')?.focus({preventScroll:true}))};sw.append(b)}u.append(sw);
  if(v=='g2'&&(S||!still)){const pos=place('subject'),k=K(),h=hs.subject();TOP.forEach((t,i)=>hangs(u,lab(t[0],'','nm'),pos.tops[i].hub.clone().addScaledVector(U1,-(k?.017:.034)*h),'top'))}
- if(v=='g3')['English','Methods','Biology','History','Chemistry'].forEach((n,g)=>hangs(u,lab(n,'','pc'),HOT[g],'mid'));
+ if(v=='g3')mine.forEach((n,g)=>n&&hangs(u,lab(n,'','pc'),HOT[g],'mid'));
  const box=$('div','ac gw'),cn=$('p','cn'),wh=$('p','wh');box.append(wh,cn);
  const say2=()=>{const e=yr>now;wh.innerHTML=`<b>${yr==now?'Tonight':plan.date(yr-now)}</b>${e?'<i>Example, if you keep going</i>':yr==a&&a<now?'<i>Day one</i>':''}`;const c=grow.count(yr,now,one);if(v=='g3'){const f=seen01(),n=day0?0:homeRank.filter(x=>x[0]<=f+.001);c.subs=(c.ideas?1:0)+(n?new Set(n.map(x=>x[1])).size:0);c.ideas+=n?n.length:0}cn.innerHTML=lines(c);if(sl){sl.value=yr;sl.setAttribute('aria-valuetext',wh.textContent);sl.style.setProperty('--f',(yr-a)/(z-a)*100+'%')}};
  let sl=null;const show=()=>{if(S){A.p=place(v);swell=null;if(!busy)netBuild(A.p)}else stills(v);say2()};
@@ -206,14 +206,14 @@ function session(){const i=cur,way=mode,c=mixing,mix=c?.mix&&c,only=c?.catch,M=!
   /* what tonight added, shown once on the neuron itself, then home */
   finish:()=>{const g=!mix&&S&&grow.gained(i,was0);if(g&&g.any){ten={i,was:was0,hold:1,...g};return leave('g1')()}return leave('home')()},leave:()=>leave(mix||only?'home':'choose')()}}
 const main=document.querySelector('main');
-let firstUp={};
+let firstUp={},fresh='';/* the student's own subjects, one for each part of the brain */let mine=regionsFor();const wear=(names,slots)=>{mine=regionsFor(names);tintsFor(names,slots).forEach((c,g)=>U.tint.value[g].set(...c))};
 /* a new night: what was right last night turns gold and the schedule carries on */
 const newNight=()=>{plan.sleep();got.clear();last={};spreadDone=0;base=TOP.map((_,i)=>plan.kinds(i))};
 /* start from nothing and play the student's whole history back, one night at a time, up to today */
-function replay(rows,start,today){got.clear();last={};mixing=null;firstUp={};start0=null;yr=null;ten=null;film=null;
+function replay(rows,start,today){got.clear();last={};mixing=null;firstUp={};start0=null;yr=null;ten=null;film=null;wear();
  base=TOP.map(t=>t[3]);plan.init(TOP,names,start,isOpen);grow.init(TOP,plan.times,true);const to=n=>{while(plan.now()<n)newNight()};
- for(const e of rows){to(e.night);try{if(e.kind=='session')sessionEnd(e.data);else if(e.kind=='lit'){const i=TOPIC.indexOf(e.data.topic),j=codesOf(i).indexOf(e.data.idea);if(j>-1){got.set(i+'.'+j,'!');grow.right(i,j,plan.now(),e.data.test)}}else if(e.kind=='night')plan.setNight(e.data.weekday,e.data.on);else if(e.kind=='date'){const i=TOPIC.indexOf(e.data.topic),d=e.data.night-plan.now();if(i>-1&&d>0)plan.moveTo(i,d)}else if(e.kind=='tool')plan.useMore(e.data.place,e.data.tool)}catch(x){console.warn('Skipped one saved item',e.kind,x)}}
- to(today);last={};spreadDone=0;if(S&&A.p)A.p=place(here)}
+ for(const e of rows){to(e.night);try{if(e.kind=='session')sessionEnd(e.data);else if(e.kind=='lit'){const i=TOPIC.indexOf(e.data.topic),j=codesOf(i).indexOf(e.data.idea);if(j>-1){got.set(i+'.'+j,'!');grow.right(i,j,plan.now(),e.data.test)}}else if(e.kind=='night')plan.setNight(e.data.weekday,e.data.on);else if(e.kind=='date'){const i=TOPIC.indexOf(e.data.topic),d=e.data.night-plan.now();if(i>-1&&d>0)plan.moveTo(i,d)}else if(e.kind=='setup'){if(e.data.mins)plan.setMins(e.data.mins);wear(e.data.subjects,e.data.slots)}else if(e.kind=='sac')plan.setSac(e.data.name,e.data.night-plan.now());else if(e.kind=='tool')plan.useMore(e.data.place,e.data.tool)}catch(x){console.warn('Skipped one saved item',e.kind,x)}}
+ to(today);/* straight from the first visit: they can carry on tonight, whichever nights they chose */fresh=today==0&&rows.length&&!rows.some(e=>e.kind=='session')?rows.some(e=>e.kind=='lit')?'Your first light is on. Got a few more minutes?':'Your first idea is waiting. Got a few more minutes?':'';if(fresh)plan.openTonight();last={};spreadDone=0;if(S&&A.p)A.p=place(here)}
 plan.heard((kind,data)=>save(kind,kind=='date'?{topic:TOPIC[data.i],night:data.night}:data));
 /* title, a way back that keeps the place, and how far through */
 const header=(u,t,b,f,bare)=>{const h=$('div','hd run',t+(bare?'':'<i class="pg"><u></u></i>')),k=$('button','back',(b=='Skip'?'':'‹&nbsp; ')+b);k.onclick=f;u.append(h,k);return x=>h.querySelector('u').style.transform=`scaleX(${Math.max(.03,x)})`};
@@ -248,7 +248,7 @@ let front=null;const inCell=(x,y)=>{const X=(x-W/2)/H,Y=(H/2-y)/H;return CELL.fi
 stage.addEventListener('pointermove',e=>{const r=stage.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;if(e.pointerType=='mouse'){ptr.x=x/W*2-1;ptr.y=y/H*2-1}if(ptr.dn!=null){const d=x-ptr.dn;if(Math.abs(d)>7&&here=='home'){ptr.drag=1;ptr.mv=1}if(ptr.drag)ptr.yaw=Math.max(-.9,Math.min(.9,ptr.y0+d/W*2.4))}else if(e.pointerType=='mouse'&&S&&!busy&&e.target==canvas){if(here=='home'){const g=hit(x,y);hov.k=g;canvas.style.cursor=g>-1?'pointer':'grab'}else{const t=aim(e);lift(t);if(here=='subject')hov.k=inCell(x,y);canvas.style.cursor=t>-1||(here=='subject'&&hov.k>-1)?'pointer':''}}else if(e.pointerType=='mouse'&&!busy)lift(aim(e))});
 stage.addEventListener('pointerleave',()=>{ptr.x=ptr.y=0;hov.k=-1;lift(-1);ptr.drag=0;ptr.dn=null});
 canvas.addEventListener('pointerdown',e=>{const r=stage.getBoundingClientRect();ptr.dn=e.clientX-r.left;ptr.y0=ptr.yaw;ptr.mv=0});addEventListener('pointerup',()=>{ptr.drag=0;ptr.dn=null});addEventListener('pointercancel',()=>{ptr.drag=0;ptr.dn=null});
-canvas.addEventListener('click',e=>{if(ptr.mv||busy||!S)return;const r=stage.getBoundingClientRect();if(here=='subject'){const c=inCell(e.clientX-r.left,e.clientY-r.top);return void(c>-1&&into(c)())}if(here!='home')return;const g=hit(e.clientX-r.left,e.clientY-r.top);if(g==2)go('subject');else if(g>-1){hov.k=g;setTimeout(()=>hov.k==g&&(hov.k=-1),900);only(['English','Methods','','History','Chemistry'][g])()}});
+canvas.addEventListener('click',e=>{if(ptr.mv||busy||!S)return;const r=stage.getBoundingClientRect();if(here=='subject'){const c=inCell(e.clientX-r.left,e.clientY-r.top);return void(c>-1&&into(c)())}if(here!='home')return;const g=hit(e.clientX-r.left,e.clientY-r.top);if(g==2)go('subject');else if(g>-1){hov.k=g;setTimeout(()=>hov.k==g&&(hov.k=-1),900);mine[g]&&only(mine[g])()}});
 /* ---- size, start, and a still picture where 3D is off ---- */
 let still=false;
 /* the same neuron, drawn flat, for screens without 3D */
@@ -272,4 +272,14 @@ export async function begin({rows,start,today,onSave,avatar,mark}){save=onSave;m
 /* the date changed, or another device saved something */
 export async function refresh({rows,start,today,newDay}){if(!quietNow())return false;replay(rows,start,today);await go('home');if(newDay&&start0){if(S)burst(pl(0,0),1800,3);say(`${plan.date(0)}. What you got right before is gold now.`)}return true}
 export const tell=say;
+/* the first visit plays over the real brain. It only needs to choose the view, light one idea, and hold the picture still while the student writes */
+let frozen=false;const idle=async()=>{while(busy)await wait(50)},bare=i=>{cur=i;cu=TOP[i][1];ten={i,was:grow.snap(i),hold:1,lines:[]}};
+export const behind={plan,
+ hold:x=>{frozen=x},
+ home:async()=>{await idle();quit();await go('home')},
+ neuron:async topic=>{await idle();bare(TOPIC.indexOf(topic));await go('g1')},
+ light:async(topic,idea)=>{await idle();const i=TOPIC.indexOf(topic);bare(i);const j=codesOf(i).indexOf(idea);got.set(i+'.'+j,'!');grow.right(i,j,plan.now(),false);await go('g1')},
+ nights:on=>{for(let w=0;w<7;w++)plan.setNight(w,on.includes(w))},
+ sac:(name,days)=>plan.setSac(name,days),
+ mins:m=>plan.setMins(m)};
 if(import.meta.env?.DEV)window.__a={go,start,open:(t,w)=>{cu=TOP[t][1];cur=t;mode=w;mixing=null;return go('topic')},plan,grow,table,TOP,get got(){return got},get here(){return here},get busy(){return busy},get ui(){return ui},get S(){return S}};

@@ -1,0 +1,34 @@
+.sc-cv{position:absolute;inset:0;width:100%;height:100%;display:block;background:#020806}
+.sc-flat{position:absolute;inset:0;background:radial-gradient(circle at 70% 48%,#0d3a2c,#04120e 60%)}
+.sc-flat svg{position:absolute;right:4%;top:14%;width:min(50vw,70vh);height:auto}
+@media(max-width:899px){.sc-flat{background:radial-gradient(circle at 50% 28%,#0d3a2c,#04120e 60%)}.sc-flat svg{right:auto;left:50%;top:28%;width:min(78vw,42vh);transform:translate(-50%,-50%)}}
+.sc-fly{position:fixed;left:-7px;top:-7px;width:14px;height:14px;z-index:90;pointer-events:none;border-radius:50%;scale:var(--s);background:radial-gradient(circle,#fff 0 22%,var(--c) 40%,transparent 72%);filter:drop-shadow(0 0 7px var(--c))}
+
+/* ---- how words, choices and cards move. Load after onboarding.css. Set --sc on a subject's choice with colorOf(name) ---- */
+.onb .och{position:relative;overflow:hidden;background:linear-gradient(100deg,rgba(16,66,51,.82),rgba(9,40,31,.72));box-shadow:inset 0 0 0 1px rgba(180,240,220,.16),inset 0 1px 0 rgba(220,255,244,.12);transition:background 200ms,color 160ms,box-shadow 200ms,transform 260ms var(--ease),opacity 200ms}
+@media(hover:hover) and (pointer:fine){.onb .och:not([aria-pressed=true]):hover{background:linear-gradient(100deg,rgba(24,88,68,.9),rgba(13,54,42,.8));box-shadow:inset 0 0 0 1px rgba(180,240,220,.34),inset 0 1px 0 rgba(220,255,244,.16)}}
+.onb .och[style*="--sc"]{padding-left:44px}
+.onb .och[style*="--sc"]::before{content:"";position:absolute;left:20px;top:50%;width:10px;height:10px;margin-top:-5px;border-radius:50%;background:var(--sc);box-shadow:0 0 12px var(--sc);transition:transform 320ms var(--ease)}
+.onb .och[aria-pressed=true]{background:var(--stock);color:var(--cink);box-shadow:0 14px 30px -14px rgba(0,16,8,.8),0 0 34px -8px var(--sc,rgba(159,245,218,.55))}
+.onb .och[aria-pressed=true]::before{transform:scale(1.5);box-shadow:none}
+@media(prefers-reduced-motion:no-preference){
+ .onb .ob section{animation:none}
+ .onb .ob section>*{animation:scin 520ms var(--ease) backwards}
+ .onb .ob section>:nth-child(2){animation-delay:60ms}.onb .ob section>:nth-child(3){animation-delay:120ms}.onb .ob section>:nth-child(n+4){animation-delay:180ms}
+ .onb .ols{animation:none!important}
+ .onb .ols>*{animation:scch 460ms var(--ease) backwards;animation-delay:calc(110ms + var(--i,0)*38ms)}
+ .onb .ols>:nth-child(2){--i:1}.onb .ols>:nth-child(3){--i:2}.onb .ols>:nth-child(4){--i:3}.onb .ols>:nth-child(5){--i:4}.onb .ols>:nth-child(6){--i:5}.onb .ols>:nth-child(n+7){--i:6}
+ .onb .opaper{animation:scdeal 620ms cubic-bezier(.2,.9,.25,1) backwards!important;transform-origin:50% 120%}
+ .onb .ob section.off{opacity:0;transform:translateY(-10px);transition:opacity 120ms,transform 130ms ease-in}.onb .ob section.off *{animation:none!important}
+ .onb .och[aria-pressed=true]{animation:scpick 380ms var(--ease)}
+ .onb .ols[data-one]:has([aria-pressed=true]) .och:not([aria-pressed=true]){opacity:.35;transform:scale(.985)}
+ .onb .go:not(:disabled){transition:transform 180ms var(--ease),background 200ms}.onb .go:not(:disabled):active{transform:translateY(2px) scale(.99)}
+}
+@keyframes scin{from{opacity:0;transform:translateY(16px);filter:blur(6px)}}
+@keyframes scch{from{opacity:0;transform:translateX(-14px)}}
+@keyframes scdeal{from{opacity:0;transform:translateY(70px) rotate(2.5deg)}45%{opacity:1}}
+@keyframes scpick{0%{transform:scale(.97)}45%{transform:scale(1.015)}100%{transform:none}}
+/* the picture brings its own dark, so the old veil over the brain goes */
+.onb{background:none!important}.onb::before,.onb::after{display:none!important}
+/* picked nights are white cards too, like every other picked choice */
+.onb .ont button[aria-pressed=true]{background:#FEFFFD;color:#14201A}

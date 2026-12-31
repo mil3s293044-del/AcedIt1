@@ -37,6 +37,12 @@ export const chooseNight = (w, on) => { setNight(w, on); hear('night', { weekday
 export const moveTo = (i, d) => { st = sch.pickDate(st, 't' + i, d) };
 export const canPick = (i, d) => sch.canPick(st, 't' + i, d);
 export const isNight = d => T.isNight(d, st), weekday = d => (st.today + d) % 7;
+/* tonight is open even if it isn't one of their nights */
+export const openTonight = () => { st = { ...st, extra: [...new Set([...(st.extra || []), 0])] } };
+/* the student's next SAC, in days from tonight. No date yet is null */
+export const setSac = (name, d) => { st = { ...st, tests: st.tests.map(x => x.id == 'x' ? { ...x, name, day: d } : x) } };
+/* how long a night is, in minutes */
+export const setMins = m => { st = { ...st, mins: m } };
 export const kinds = i => st.topics[i].ideas.map(q => !q.met || q.stage < 2 && !q.slipped ? 'n' : q.slipped ? 'd' : 'g').join('');
 /* the starter check: only ideas they got right count as met, and it counts as a first visit */
 export const met = by => { for (const i in by) st = sch.after(st, 't' + i, { res: by[i], stages: climbs(+i) ? Object.fromEntries(Object.keys(by[i]).map(j => [j, { stage: 1 }])) : {} }) };
